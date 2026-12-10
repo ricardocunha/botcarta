@@ -13,6 +13,9 @@ const { values: opt } = parseArgs({
 	},
 });
 
+const DESIGNS = ['avatar', 'icon', 'tile', 'card'];
+const DEFAULT_DESIGN = 'avatar';
+
 const palette = parseTheme(readFileSync(opt.theme, 'utf8'));
 const chrome = await launchChrome().catch((error) => {
 	console.error(error.message);
@@ -32,10 +35,111 @@ async function exportedPngCorner() {
 	})()`);
 }
 
+const settle = () => evaluate(`(async () => { await document.fonts.ready; await Archify.layoutStability.whenStable(); })()`);
+const design = () => evaluate(`document.documentElement.dataset.nodeDesign`);
+
+// Runs in the page. Lists every way a node breaks the drawing contract.
+function nodeProblems() {
+	const TOLERANCE = 1;
+	const corners = (el) => {
+		const box = el.getBBox();
+		const matrix = el.transform?.baseVal.consolidate()?.matrix ?? new DOMMatrix();
+		const points = [[box.x, box.y], [box.x + box.width, box.y + box.height]].map(([x, y]) => new DOMPoint(x, y).matrixTransform(matrix));
+		return { left: points[0].x, top: points[0].y, right: points[1].x, bottom: points[1].y };
+	};
+	const inside = (inner, outer) => inner.left >= outer.left - TOLERANCE && inner.top >= outer.top - TOLERANCE
+		&& inner.right <= outer.right + TOLERANCE && inner.bottom <= outer.bottom + TOLERANCE;
+	const overlap = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+	const rendered = (el, node) => {
+		for (let at = el; at !== node.parentNode; at = at.parentNode) {
+			const style = getComputedStyle(at);
+			if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) return false;
+		}
+		return true;
+	};
+	const problems = [];
+	for (const node of document.querySelectorAll('.diagram-container svg g[data-node-id]')) {
+		const id = node.dataset.nodeId;
+		const marks = node.querySelectorAll(':scope > [data-node-mark]');
+		if (marks.length !== 1) {
+			problems.push(`${id} has ${marks.length} marks`);
+			continue;
+		}
+		const sigil = node.querySelector(':scope > .semantic-sigil');
+		if (sigil && rendered(sigil, node)) problems.push(`${id} still shows Archify's sigil`);
+		const [bodyRect, ringRect] = node.querySelectorAll(':scope > rect:not(.c-mask)');
+		const body = corners(bodyRect);
+		const ring = ringRect && corners(ringRect);
+		const clear = ring ? { left: ring.left + 2, top: ring.top + 2, right: ring.right - 2, bottom: ring.bottom - 2 } : body;
+		const mark = corners(marks[0]);
+		if (!inside(mark, clear)) problems.push(`${id}: the mark ${ring ? 'touches the ring' : 'leaves the node'}`);
+		const texts = [...node.querySelectorAll(':scope > text')].filter((text) => getComputedStyle(text).display !== 'none').map((text) => ({ text: text.textContent, box: corners(text) }));
+		texts.forEach(({ text, box }, i) => {
+			if (!inside(box, body)) problems.push(`${id}: "${text}" leaves the node`);
+			else if (!inside(box, clear)) problems.push(`${id}: "${text}" touches the ring`);
+			if (overlap(box, mark)) problems.push(`${id}: "${text}" overlaps the mark`);
+			for (const other of texts.slice(i + 1)) if (overlap(box, other.box)) problems.push(`${id}: "${text}" overlaps "${other.text}"`);
+		});
+	}
+	return problems;
+}
+
+// Runs in the page on the text of an exported SVG.
+function exportProblems(source) {
+	const exported = new DOMParser().parseFromString(source, 'image/svg+xml');
+	const declared = new Set(exported.querySelector('style').textContent.match(/--[\w-]+(?=\s*:)/g));
+	const problems = [];
+	for (const node of exported.querySelectorAll('g[data-node-id]')) {
+		const marks = node.querySelectorAll(':scope > [data-node-mark]').length;
+		if (marks !== 1) problems.push(`${node.dataset.nodeId} has ${marks} marks`);
+		for (const [, name] of node.outerHTML.matchAll(/var\((--[\w-]+)\)/g)) {
+			if (!declared.has(name)) problems.push(`${node.dataset.nodeId} uses ${name}, which the export does not declare`);
+		}
+	}
+	return [...new Set(problems)];
+}
+
+async function checkDesigns(file) {
+	await open(file);
+	assert.equal(await design(), DEFAULT_DESIGN, `${file}: a first visit does not show the ${DEFAULT_DESIGN} design`);
+	assert.deepEqual(await evaluate(`[...document.querySelectorAll('.node-design-picker option')].map((option) => option.value)`), DESIGNS, `${file}: the picker does not offer ${DESIGNS.join(', ')}`);
+	for (const id of DESIGNS) {
+		await open(file, `?nodes=${id}`);
+		await settle();
+		assert.equal(await design(), id, `${file}: ?nodes=${id} does not show that design`);
+		const problems = await evaluate(`(${nodeProblems})()`);
+		assert.deepEqual(problems, [], `${file} with ${id} nodes:\n${problems.join('\n')}`);
+		const source = (await chrome.download(`void Archify.exportMenu.run('svg-dark')`)).toString('utf8');
+		const exported = await evaluate(`(${exportProblems})(${JSON.stringify(source)})`);
+		assert.deepEqual(exported, [], `${file}: the SVG export of ${id} nodes:\n${exported.join('\n')}`);
+	}
+}
+
+async function checkPicker(file) {
+	await open(file);
+	const firstMark = `document.querySelector('[data-node-mark]').outerHTML`;
+	const before = await evaluate(firstMark);
+	await evaluate(`(() => {
+		const picker = document.querySelector('.node-design-picker select');
+		picker.value = ${JSON.stringify(DESIGNS[2])};
+		picker.dispatchEvent(new Event('change', { bubbles: true }));
+	})()`);
+	assert.equal(await design(), DESIGNS[2], `${file}: choosing ${DESIGNS[2]} in the picker did not switch to it`);
+	assert.notEqual(await evaluate(firstMark), before, `${file}: choosing ${DESIGNS[2]} in the picker did not redraw the nodes`);
+	await evaluate(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'S', bubbles: true }))`);
+	assert.equal(await design(), DESIGNS[3], `${file}: pressing S did not move from ${DESIGNS[2]} to ${DESIGNS[3]}`);
+	await open(file);
+	assert.equal(await design(), DESIGNS[3], `${file}: ${DESIGNS[3]} did not survive a reload`);
+	assert.equal(await evaluate(`document.querySelector('.node-design-picker select').value`), DESIGNS[3], `${file}: after a reload the picker does not show ${DESIGNS[3]}`);
+	await evaluate(`localStorage.clear()`);
+}
+
 async function checkDiagram(file) {
+	await checkDesigns(file);
+	await checkPicker(file);
 	for (const theme of ['dark', 'light']) {
 		await open(file, `?theme=${theme}`);
-		await evaluate(`(async () => { await document.fonts.ready; await Archify.layoutStability.whenStable(); })()`);
+		await settle();
 		const background = await evaluate(`getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()`);
 		assert.equal(background, palette[theme].bg, `${file}: the ${theme} page background is not the theme's`);
 		assert.equal(await exportedPngCorner(), palette[theme].bg, `${file}: the ${theme} PNG export does not use the theme background`);
