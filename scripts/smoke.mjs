@@ -15,6 +15,7 @@ const { values: opt } = parseArgs({
 
 const DESIGNS = ['avatar', 'icon', 'tile', 'card'];
 const DEFAULT_DESIGN = 'avatar';
+const TEXT_FLOOR = 7;
 const MAX_PREVIEW_BYTES = 300_000;
 
 const palette = parseTheme(readFileSync(opt.theme, 'utf8'));
@@ -40,8 +41,9 @@ const settle = () => evaluate(`(async () => { await document.fonts.ready; await 
 const design = () => evaluate(`document.documentElement.dataset.nodeDesign`);
 
 // Runs in the page. Lists every way a node breaks the drawing contract.
-function nodeProblems() {
+function nodeProblems(design, floor) {
 	const TOLERANCE = 1;
+	const DANGLING = new Set(['a', 'an', 'the', 'and', 'or', 'of', 'to']);
 	const corners = (el) => {
 		const box = el.getBBox();
 		const matrix = el.transform?.baseVal.consolidate()?.matrix ?? new DOMMatrix();
@@ -74,13 +76,34 @@ function nodeProblems() {
 		const clear = ring ? { left: ring.left + 2, top: ring.top + 2, right: ring.right - 2, bottom: ring.bottom - 2 } : body;
 		const mark = corners(marks[0]);
 		if (!inside(mark, clear)) problems.push(`${id}: the mark ${ring ? 'touches the ring' : 'leaves the node'}`);
-		const texts = [...node.querySelectorAll(':scope > text')].filter((text) => getComputedStyle(text).display !== 'none').map((text) => ({ text: text.textContent, box: corners(text) }));
-		texts.forEach(({ text, box }, i) => {
+		const label = node.querySelector(':scope > text[data-node-label]');
+		if (label && label.textContent !== node.dataset.nodeLabel) problems.push(`${id}: the label reads "${label.textContent}", not "${node.dataset.nodeLabel}"`);
+		const all = [...node.querySelectorAll(':scope > text')];
+		if (node.dataset.nodeSublabel && !all.some((text) => text.textContent === node.dataset.nodeSublabel)) problems.push(`${id}: no text reads "${node.dataset.nodeSublabel}"`);
+		for (const text of all) {
+			const lines = [...text.querySelectorAll('tspan')].map((line) => line.textContent);
+			if (!lines.length) continue;
+			if (lines.length !== 2) problems.push(`${id}: "${text.textContent}" is drawn on ${lines.length} lines`);
+			if (lines.some((line) => /^[\p{L}\p{N}]{1,3}$/u.test(line))) problems.push(`${id}: "${lines.join(' / ')}" leaves a short word alone on a line`);
+			if (DANGLING.has(lines[0].split(' ').at(-1).toLowerCase())) problems.push(`${id}: "${lines.join(' / ')}" breaks after "${lines[0].split(' ').at(-1)}"`);
+		}
+		const texts = all.filter((text) => getComputedStyle(text).display !== 'none').map((text) => ({ text: text.textContent, box: corners(text), size: parseFloat(getComputedStyle(text).fontSize) }));
+		texts.forEach(({ text, box, size }, i) => {
+			if (size < floor - 0.01) problems.push(`${id}: "${text}" is ${size}px, under ${floor}px`);
 			if (!inside(box, body)) problems.push(`${id}: "${text}" leaves the node`);
 			else if (!inside(box, clear)) problems.push(`${id}: "${text}" touches the ring`);
 			if (overlap(box, mark)) problems.push(`${id}: "${text}" overlaps the mark`);
 			for (const other of texts.slice(i + 1)) if (overlap(box, other.box)) problems.push(`${id}: "${text}" overlaps "${other.text}"`);
 		});
+		const labelBox = label && corners(label);
+		const beside = labelBox && mark.right <= labelBox.left;
+		// A tall node, such as a 150x120 hub, reads well with its mark on top.
+		const { width, height } = bodyRect.getBBox();
+		if (labelBox && width >= 150 && height < 100 && !beside) problems.push(`${id}: a wide node stacks its mark above the text`);
+		if (design === 'icon' && beside && !ring) {
+			const gaps = [mark.left - body.left, mark.top - body.top, body.bottom - mark.bottom];
+			if (Math.max(...gaps) - Math.min(...gaps) > TOLERANCE) problems.push(`${id}: the icon tile is not set in evenly (${gaps.map((gap) => gap.toFixed(1)).join(', ')})`);
+		}
 	}
 	return problems;
 }
@@ -108,7 +131,7 @@ async function checkDesigns(file) {
 		await open(file, `?nodes=${id}`);
 		await settle();
 		assert.equal(await design(), id, `${file}: ?nodes=${id} does not show that design`);
-		const problems = await evaluate(`(${nodeProblems})()`);
+		const problems = await evaluate(`(${nodeProblems})(${JSON.stringify(id)}, ${TEXT_FLOOR})`);
 		assert.deepEqual(problems, [], `${file} with ${id} nodes:\n${problems.join('\n')}`);
 		const source = (await chrome.download(`void Archify.exportMenu.run('svg-dark')`)).toString('utf8');
 		const exported = await evaluate(`(${exportProblems})(${JSON.stringify(source)})`);
@@ -116,15 +139,31 @@ async function checkDesigns(file) {
 	}
 }
 
+const pick = (id) => evaluate(`(() => {
+	const picker = document.querySelector('.node-design-picker select');
+	picker.value = ${JSON.stringify(id)};
+	picker.dispatchEvent(new Event('change', { bubbles: true }));
+})()`);
+
+// Chrome can leave an empty style attribute behind once an inline style is cleared.
+const drawnNodes = () => evaluate(`[...document.querySelectorAll('.diagram-container svg g[data-node-id]')].map((node) => node.outerHTML.replaceAll(' style=""', ''))`);
+
 async function checkPicker(file) {
+	const fresh = {};
+	for (const id of DESIGNS) {
+		await open(file, `?nodes=${id}`);
+		await settle();
+		fresh[id] = await drawnNodes();
+	}
 	await open(file);
+	await settle();
 	const firstMark = `document.querySelector('[data-node-mark]').outerHTML`;
 	const before = await evaluate(firstMark);
-	await evaluate(`(() => {
-		const picker = document.querySelector('.node-design-picker select');
-		picker.value = ${JSON.stringify(DESIGNS[2])};
-		picker.dispatchEvent(new Event('change', { bubbles: true }));
-	})()`);
+	for (const id of [...DESIGNS.slice(1), DEFAULT_DESIGN]) {
+		await pick(id);
+		assert.deepEqual(await drawnNodes(), fresh[id], `${file}: switching to ${id} in the picker draws other nodes than loading it fresh`);
+	}
+	await pick(DESIGNS[2]);
 	assert.equal(await design(), DESIGNS[2], `${file}: choosing ${DESIGNS[2]} in the picker did not switch to it`);
 	assert.notEqual(await evaluate(firstMark), before, `${file}: choosing ${DESIGNS[2]} in the picker did not redraw the nodes`);
 	await evaluate(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'S', bubbles: true }))`);
