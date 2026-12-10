@@ -61,6 +61,7 @@ function nodeProblems(design, floor) {
 		return true;
 	};
 	const problems = [];
+	const shortNodes = new Map();
 	for (const node of document.querySelectorAll('.diagram-container svg g[data-node-id]')) {
 		const id = node.dataset.nodeId;
 		const marks = node.querySelectorAll(':scope > [data-node-mark]');
@@ -100,10 +101,19 @@ function nodeProblems(design, floor) {
 		// A tall node, such as a 150x120 hub, reads well with its mark on top.
 		const { width, height } = bodyRect.getBBox();
 		if (labelBox && width >= 150 && height < 100 && !beside) problems.push(`${id}: a wide node stacks its mark above the text`);
+		if (labelBox && height < 100) {
+			const row = shortNodes.get(height) ?? shortNodes.set(height, { beside: [], above: [] }).get(height);
+			row[beside ? 'beside' : 'above'].push(id);
+		}
 		if (design === 'icon' && beside && !ring) {
 			const gaps = [mark.left - body.left, mark.top - body.top, body.bottom - mark.bottom];
 			if (Math.max(...gaps) - Math.min(...gaps) > TOLERANCE) problems.push(`${id}: the icon tile is not set in evenly (${gaps.map((gap) => gap.toFixed(1)).join(', ')})`);
 		}
+	}
+	// A narrow node has no room beside its text, so its mark shrinks and moves
+	// on top. Next to nodes that kept theirs beside, that reads as a mistake.
+	for (const [height, { beside, above }] of shortNodes) {
+		if (beside.length && above.length) problems.push(`${above.join(', ')}: the mark sits above the text, but beside it on ${beside.join(', ')} (all ${height}px tall). Shorten the text of the first group, or give those nodes a larger "width"`);
 	}
 	return problems;
 }
