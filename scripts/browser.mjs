@@ -26,14 +26,20 @@ export async function launchChrome() {
 		return reply.result.value;
 	}
 
+	// A load event from the previous page can arrive after the next navigation
+	// starts, and reopening the same URL keeps it until the new page replaces
+	// it. So the old page is tagged, and the wait ends on a complete untagged one.
 	async function open(file, query = '') {
-		const loaded = browser.cdp.waitFor('Page.loadEventFired', session);
-		const navigation = await browser.cdp.send('Page.navigate', { url: pathToFileURL(file).href + query }, session);
-		if (navigation.errorText) {
-			loaded.cancel();
-			throw new Error(`${file} did not load: ${navigation.errorText}`);
+		const url = pathToFileURL(file).href + query;
+		await evaluate('window.galleryLeaving = true').catch(() => {});
+		const navigation = await browser.cdp.send('Page.navigate', { url }, session);
+		if (navigation.errorText) throw new Error(`${file} did not load: ${navigation.errorText}`);
+		for (let attempt = 0; attempt < 600; attempt += 1) {
+			const ready = await evaluate(`!window.galleryLeaving && location.href === ${JSON.stringify(url)} && document.readyState === 'complete'`).catch(() => false);
+			if (ready) return;
+			await new Promise((done) => setTimeout(done, 25));
 		}
-		await loaded;
+		throw new Error(`${file} did not finish loading`);
 	}
 
 	async function download(expression) {
