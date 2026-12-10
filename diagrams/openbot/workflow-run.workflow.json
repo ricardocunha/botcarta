@@ -1,0 +1,571 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "OpenBot: how a workflow run executes",
+    "subtitle": "A run copies the graph, then repeated rounds start each node whose inputs are done until no step is running or waiting.",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/nightly-labs/openbot",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "690d1fe1b60cd9fec3f020ea258c2caa273038f9"
+    },
+    "legend": {
+      "entries": {
+        "external": {
+          "label": "Trigger or person"
+        },
+        "backend": {
+          "label": "Run engine step"
+        },
+        "database": {
+          "label": "Run record"
+        },
+        "messagebus": {
+          "label": "Handoff or post"
+        },
+        "security": {
+          "label": "Gate, failure or stop"
+        },
+        "cloud": {
+          "label": "Model call"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "person",
+      "label": "Person"
+    },
+    {
+      "id": "trigger",
+      "label": "Trigger"
+    },
+    {
+      "id": "engine",
+      "label": "Run engine (Workflows service)"
+    },
+    {
+      "id": "agent",
+      "label": "Agent"
+    },
+    {
+      "id": "outputs",
+      "label": "Output targets"
+    },
+    {
+      "id": "model",
+      "label": "Model process (no tools)"
+    },
+    {
+      "id": "stops",
+      "label": "Failure and retry",
+      "variant": "exception"
+    }
+  ],
+  "mainPath": [
+    "trigger_in",
+    "begin",
+    "walk",
+    "agent_step",
+    "settle",
+    "run_end"
+  ],
+  "nodes": [
+    {
+      "id": "trigger_in",
+      "lane": "trigger",
+      "col": 0,
+      "type": "external",
+      "label": "Trigger fires",
+      "sublabel": "schedule, webhook, chat, manual",
+      "explanation": "A run starts from a trigger node: the schedule timer, a signed request to a workflow webhook trigger, a mention in a messaging connection, a GitHub event, or the person pressing Run. Each start carries an idempotency key, so the same occurrence or delivery cannot start two runs.",
+      "sources": [
+        {
+          "path": "src/backend/workflows/workflows.ts",
+          "line": 1701,
+          "end_line": 1745,
+          "label": "manual and schedule start"
+        },
+        {
+          "path": "src/backend/workflows/workflows.ts",
+          "line": 1747,
+          "end_line": 1847,
+          "label": "webhook and chat mention"
+        },
+        {
+          "path": "src/backend/workflows/workflows.ts",
+          "line": 1983,
+          "end_line": 2049,
+          "label": "GitHub event"
+        }
+      ]
+    },
+    {
+      "id": "start_refused",
+      "lane": "trigger",
+      "col": 1,
+      "type": "security",
+      "label": "Start refused",
+      "sublabel": "open run, paused, bad input",
+      "explanation": "A schedule, webhook or chat trigger is skipped while the workflow is paused or already has an open run. A webhook body or manual run input that does not match the trigger's answer fields is refused, and no run row is written.",
+      "sources": [
+        {
+          "path": "src/backend/workflows/workflows.ts",
+          "line": 1709,
+          "end_line": 1717,
+          "label": "manual input refused"
+        },
+        {
+          "path": "src/backend/workflows/workflows.ts",
+          "line": 1729,
+          "end_line": 1779,
+          "label": "schedule and webhook skips"
+        },
+        {
+          "path": "src/backend/workflows/workflows.ts",
+          "line": 1817,
+          "end_line": 1831,
+          "label": "chat mention skips"
+        }
+      ]
+    },
+    {
+      "id": "begin",
+      "lane": "engine",
+      "col": 0,
+      "type": "database",
+      "label": "Start run",
+      "sublabel": "graph copied into workflow_runs",
+      "explanation": "The engine writes a workflow_runs row with status running and a frozen copy of the graph, so later edits on the canvas do not change this run. It records a workflow version of that graph revision, then runs the first round.",
+      "sources": [
+        {
+          "path": "src/backend/workflows/workflows.ts",
+          "line": 1641,
+          "end_line": 1699,
+          "label": "begin"
+        },
+        {
+          "path": "src/backend/workflows/workflow-run-store.ts",
+          "line": 135,
+          "end_line": 185,
+          "label": "startRun insert"
+        }
+      ]
+    },
+    {
+      "id": "walk",
+      "lane": "engine",
+      "col": 1,
+      "type": "backend",
+      "label": "Walk the graph",
+      "sublabel": "run or skip each ready node",
+      "tag": "repeats until idle",
+      "explanation": "Each round reads the latest workflow step of every node in the run's copy of the graph. A node whose inputs finished gets a new step row and starts; a node whose only inputs failed, were stopped, or sit on a branch a condition did not take is recorded as skipped. Rounds repeat until one starts nothing new.",
+      "sources": [
+        {
+          "path": "src/backend/workflows/workflows.ts",
+          "line": 1424,
+          "end_line": 1456,
+          "label": "advance loop"
+        },
+        {
+          "path": "src/backend/workflows/workflow-walk.ts",
+          "line": 168,
+          "end_line": 211,
+          "label": "nextActions"
+        },
+        {
+          "path": "src/backend/workflows/workflow-walk.ts",
+          "line": 429,
+          "end_line": 432,
+          "label": "edgeActive"
+        }
+      ]
+    },
+    {
+      "id": "agent_step",
+      "lane": "agent",
+      "col": 3,
+      "type": "messagebus",
+      "label": "Agent step",
+      "sublabel": "routine handoff to the agent",
+      "explanation": "The engine hands the step text to the named agent as a routine handoff, with the workflow standing in as the routine, and waits for that delivery to end. A completed delivery gives the step its answer, a failed delivery fails it, and a typed answer that does not fit gets one correction handoff before the step fails.",
+      "sources": [
+        {
+          "path": "src/backend/workflows/workflows.ts",
+          "line": 511,
+          "end_line": 551,
+          "label": "sendAgentStep"
+        },
+        {
+          "path": "src/backend/workflows/workflows.ts",
+          "line": 580,
+          "end_line": 625,
+          "label": "settleFromDelivery"
+        },
+        {
+          "path": "src/backend/agent-service.ts",
+          "line": 3077,
+          "end_line": 3091,
+          "label": "enqueueRoutineHandoff"
+        }
+      ]
+    },
+    {
+      "id": "model_step",
+      "lane": "model",
+      "col": 3,
+      "type": "cloud",
+      "label": "Model step or condition",
+      "sublabel": "condition answers yes or no",
+      "explanation": "A model step sends one prompt to a model with no tools and keeps the reply. A condition either tests earlier typed answers with a check rule and no model call, or asks the model for yes or no; the answer decides which branch edges stay active. An unclear yes or no, a provider error or an invalid typed answer fails the step.",
+      "sources": [
+        {
+          "path": "src/backend/workflows/workflows.ts",
+          "line": 1217,
+          "end_line": 1236,
+          "label": "condition dispatch"
+        },
+        {
+          "path": "src/backend/workflows/workflows.ts",
+          "line": 644,
+          "end_line": 725,
+          "label": "startGeneration"
+        },
+        {
+          "path": "src/backend/workflows/workflow-walk.ts",
+          "line": 588,
+          "end_line": 601,
+          "label": "conditionAnswer"
+        }
+      ]
+    },
+    {
+      "id": "output_step",
+      "lane": "outputs",
+      "col": 3,
+      "type": "messagebus",
+      "label": "Output step",
+      "sublabel": "notice, messaging place, channel, GitHub",
+      "explanation": "An output shows a desktop notification, posts to a place in a messaging connection or to an OpenBot channel, or changes GitHub. Empty input finishes without posting. A missing place, a disconnected messaging connection or a refused post fails the step, and a post that may or may not have gone out is marked uncertain.",
+      "sources": [
+        {
+          "path": "src/backend/workflows/workflows.ts",
+          "line": 1254,
+          "end_line": 1286,
+          "label": "output dispatch"
+        },
+        {
+          "path": "src/backend/workflows/workflows.ts",
+          "line": 854,
+          "end_line": 875,
+          "label": "sendOutput"
+        },
+        {
+          "path": "src/backend/workflows/workflows.ts",
+          "line": 815,
+          "end_line": 852,
+          "label": "startPost"
+        }
+      ]
+    },
+    {
+      "id": "approval",
+      "lane": "person",
+      "col": 3,
+      "type": "security",
+      "label": "Approval",
+      "sublabel": "person approves or rejects",
+      "explanation": "The step status becomes approval and the person gets a notification with the question. While every open step waits like this, the run itself shows approval. Approving passes the step's input on; rejecting marks the step stopped.",
+      "sources": [
+        {
+          "path": "src/backend/workflows/workflows.ts",
+          "line": 1243,
+          "end_line": 1253,
+          "label": "awaitApproval + notify"
+        },
+        {
+          "path": "src/backend/workflows/workflow-run-store.ts",
+          "line": 473,
+          "end_line": 481,
+          "label": "awaitApproval"
+        },
+        {
+          "path": "src/backend/workflows/workflows.ts",
+          "line": 2309,
+          "end_line": 2322,
+          "label": "decide"
+        }
+      ]
+    },
+    {
+      "id": "settle",
+      "lane": "engine",
+      "col": 4,
+      "type": "database",
+      "label": "Step settles",
+      "sublabel": "workflow_steps: done, failed, stopped",
+      "explanation": "Every step kind ends by writing its final status, output, yes or no branch and error to its workflow_steps row; only a step that is still running or waiting can be settled. The next round follows: a model call or post asks for it when it ends, an agent step through the agent's turn events, and an approval right after the decision.",
+      "sources": [
+        {
+          "path": "src/backend/workflows/workflows.ts",
+          "line": 489,
+          "end_line": 495,
+          "label": "settle"
+        },
+        {
+          "path": "src/backend/workflows/workflow-run-store.ts",
+          "line": 483,
+          "end_line": 504,
+          "label": "settleStep"
+        },
+        {
+          "path": "src/backend/workflows/workflows.ts",
+          "line": 397,
+          "end_line": 399,
+          "label": "turn events start a round"
+        }
+      ]
+    },
+    {
+      "id": "run_end",
+      "lane": "engine",
+      "col": 5,
+      "type": "backend",
+      "label": "Run ends",
+      "sublabel": "done, failed or stopped",
+      "explanation": "When a round finds nothing left to start and no step running or waiting, the run gets its final status: stopped if it was stopping, failed if any latest step failed, stopped if any was stopped, and done otherwise. The run end is then reported.",
+      "sources": [
+        {
+          "path": "src/backend/workflows/workflows.ts",
+          "line": 1457,
+          "end_line": 1486,
+          "label": "final status"
+        },
+        {
+          "path": "src/backend/workflows/workflow-run-store.ts",
+          "line": 256,
+          "end_line": 267,
+          "label": "setRunStatus"
+        }
+      ]
+    },
+    {
+      "id": "step_failed",
+      "lane": "stops",
+      "col": 5,
+      "type": "security",
+      "label": "Step failed",
+      "sublabel": "later nodes skipped",
+      "explanation": "A failed step keeps its error, but the run does not stop at once: other branches keep running. Nodes that wait only on this step are skipped, and a model or agent step that joins several inputs gets a no-answer note in place of the missing one.",
+      "sources": [
+        {
+          "path": "src/backend/workflows/workflow-walk.ts",
+          "line": 200,
+          "end_line": 206,
+          "label": "skip without answer"
+        },
+        {
+          "path": "src/backend/workflows/workflow-walk.ts",
+          "line": 384,
+          "end_line": 418,
+          "label": "missingAnswer"
+        }
+      ]
+    },
+    {
+      "id": "stop_run",
+      "lane": "person",
+      "col": 4,
+      "type": "security",
+      "label": "Person stops run",
+      "sublabel": "reject or Stop button",
+      "explanation": "A rejected approval, or the person's Stop button, sets the run to stopping. The engine cancels each open step, including an agent's delivery or a running model call, but lets a paid image generation that is already under way finish. Then the next round ends the run as stopped.",
+      "sources": [
+        {
+          "path": "src/backend/workflows/workflows.ts",
+          "line": 2219,
+          "end_line": 2234,
+          "label": "stopRunNow"
+        },
+        {
+          "path": "src/backend/workflows/workflows.ts",
+          "line": 1368,
+          "end_line": 1385,
+          "label": "stopNow"
+        }
+      ]
+    },
+    {
+      "id": "retry",
+      "lane": "stops",
+      "col": 4,
+      "type": "external",
+      "label": "Person retries step",
+      "sublabel": "new attempt, run reopened",
+      "explanation": "The person can retry a failed or stopped step. The engine reopens the run, adds a new attempt with the node's settings as they are now, and runs a round, so nodes after it run again because their input is newer. If the graph around the node changed since the run, the retry starts a new run that reuses the earlier answers.",
+      "sources": [
+        {
+          "path": "src/backend/workflows/workflows.ts",
+          "line": 2260,
+          "end_line": 2307,
+          "label": "retryStep"
+        },
+        {
+          "path": "src/backend/workflows/workflow-run-store.ts",
+          "line": 269,
+          "end_line": 278,
+          "label": "reopenRun"
+        },
+        {
+          "path": "src/backend/workflows/workflows.ts",
+          "line": 2236,
+          "end_line": 2258,
+          "label": "retryInNewRun"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-start",
+      "from": "trigger_in",
+      "to": "begin",
+      "label": "start",
+      "variant": "emphasis",
+      "role": "main"
+    },
+    {
+      "id": "e-refused",
+      "from": "trigger_in",
+      "to": "start_refused",
+      "label": "refused",
+      "variant": "security",
+      "role": "error"
+    },
+    {
+      "id": "e-first-pass",
+      "from": "begin",
+      "to": "walk",
+      "label": "first round",
+      "variant": "emphasis",
+      "role": "main"
+    },
+    {
+      "id": "e-model",
+      "from": "walk",
+      "to": "model_step",
+      "label": "model",
+      "role": "branch",
+      "fromSide": "left",
+      "toSide": "left"
+    },
+    {
+      "id": "e-output",
+      "from": "walk",
+      "to": "output_step",
+      "label": "output",
+      "role": "branch",
+      "fromSide": "bottom",
+      "toSide": "left"
+    },
+    {
+      "id": "e-agent",
+      "from": "walk",
+      "to": "agent_step",
+      "label": "agent",
+      "variant": "emphasis",
+      "role": "main",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "e-approval",
+      "from": "walk",
+      "to": "approval",
+      "label": "approval",
+      "variant": "security",
+      "role": "branch"
+    },
+    {
+      "id": "e-agent-done",
+      "from": "agent_step",
+      "to": "settle",
+      "label": "delivery ends",
+      "variant": "emphasis",
+      "role": "main"
+    },
+    {
+      "id": "e-output-done",
+      "from": "output_step",
+      "to": "settle",
+      "label": "posted or not"
+    },
+    {
+      "id": "e-model-done",
+      "from": "model_step",
+      "to": "settle",
+      "label": "reply or yes/no"
+    },
+    {
+      "id": "e-approved",
+      "from": "approval",
+      "to": "settle",
+      "label": "approved"
+    },
+    {
+      "id": "e-rejected",
+      "from": "approval",
+      "to": "stop_run",
+      "label": "rejected",
+      "variant": "security",
+      "role": "error"
+    },
+    {
+      "id": "e-next-pass",
+      "from": "settle",
+      "to": "walk",
+      "label": "next round",
+      "variant": "dashed",
+      "role": "return"
+    },
+    {
+      "id": "e-failed",
+      "from": "settle",
+      "to": "step_failed",
+      "label": "failed",
+      "variant": "security",
+      "role": "error",
+      "fromSide": "right",
+      "toSide": "top"
+    },
+    {
+      "id": "e-end",
+      "from": "settle",
+      "to": "run_end",
+      "label": "nothing open",
+      "variant": "emphasis",
+      "role": "main"
+    },
+    {
+      "id": "e-stopped",
+      "from": "stop_run",
+      "to": "run_end",
+      "label": "stopped",
+      "variant": "security",
+      "role": "error"
+    },
+    {
+      "id": "e-retry",
+      "from": "step_failed",
+      "to": "retry",
+      "label": "person retries",
+      "variant": "dashed",
+      "role": "branch"
+    }
+  ]
+}

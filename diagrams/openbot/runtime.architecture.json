@@ -1,0 +1,681 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "OpenBot: where the running parts live",
+    "subtitle": "Agents run on an OpenBot host, usually the user's computer, which owns all conversation state, while Cloudflare holds accounts and the Signal service connects devices and carries chat platform traffic both ways.",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/nightly-labs/openbot",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "690d1fe1b60cd9fec3f020ea258c2caa273038f9"
+    }
+  },
+  "components": [
+    {
+      "id": "d1",
+      "type": "database",
+      "label": "D1 databases",
+      "sublabel": "auth, billing, apps, sign-in",
+      "explanation": "The Cloudflare D1 databases behind the Account API, split into auth, billing, apps and sign-in. Accounts and server memberships live here, not on any one computer.",
+      "sources": [
+        {
+          "path": "apps/auth-api/wrangler.jsonc",
+          "line": 157,
+          "end_line": 182,
+          "label": "D1 bindings"
+        },
+        {
+          "path": "docs/architecture/structure.md",
+          "line": 95,
+          "end_line": 95,
+          "label": "accounts and memberships"
+        }
+      ],
+      "pos": [
+        40,
+        40
+      ],
+      "size": [
+        180,
+        60
+      ]
+    },
+    {
+      "id": "authApi",
+      "type": "cloud",
+      "label": "Account API",
+      "sublabel": "auth-api Worker, openbot.run",
+      "explanation": "A Cloudflare Worker that serves the website and the /app web client, keeps accounts and memberships, and signs the short-lived tickets that hosts and clients show to Signal.",
+      "sources": [
+        {
+          "path": "apps/auth-api/wrangler.jsonc",
+          "line": 1,
+          "end_line": 37,
+          "label": "Worker and routes"
+        },
+        {
+          "path": "apps/auth-api/src/server/remote-control-plane.ts",
+          "line": 1284,
+          "end_line": 1300,
+          "label": "ticket signer"
+        },
+        {
+          "path": "apps/auth-api/src/routes/app.lazy.tsx",
+          "line": 10,
+          "end_line": 20,
+          "label": "/app web client"
+        }
+      ],
+      "pos": [
+        330,
+        40
+      ],
+      "size": [
+        180,
+        60
+      ]
+    },
+    {
+      "id": "clients",
+      "type": "frontend",
+      "label": "Phone and browser clients",
+      "sublabel": "mobile app, web app, extension",
+      "explanation": "The phone app, the web app at openbot.run/app and the Chrome extension hold no agents of their own. Each uses the shared team client to open a WebRTC connection to a host computer and use its agents over the Team API.",
+      "sources": [
+        {
+          "path": "apps/mobile/src/features/workspace/components/native-team-transport.ts",
+          "line": 169,
+          "end_line": 172,
+          "label": "phone peer"
+        },
+        {
+          "path": "apps/browser-extension/src/host-connection.ts",
+          "line": 131,
+          "end_line": 136,
+          "label": "extension peer"
+        },
+        {
+          "path": "packages/team-client/src/remote-peer.ts",
+          "line": 1590,
+          "end_line": 1593,
+          "label": "RTCPeerConnection"
+        }
+      ],
+      "pos": [
+        620,
+        40
+      ],
+      "size": [
+        180,
+        60
+      ]
+    },
+    {
+      "id": "signal",
+      "type": "messagebus",
+      "label": "Signal service",
+      "sublabel": "remote/api, Bun WebSocket",
+      "explanation": "A self-hosted Bun service. It checks tickets, hands out TURN credentials, and passes WebRTC offers and candidates between a client and its host. Team API calls then travel over the WebRTC connection, not through Signal.",
+      "sources": [
+        {
+          "path": "remote/api/src/app.ts",
+          "line": 735,
+          "end_line": 757,
+          "label": "/v1/signal socket"
+        },
+        {
+          "path": "remote/api/src/signal-service.ts",
+          "line": 960,
+          "end_line": 991,
+          "label": "ticket and TURN"
+        },
+        {
+          "path": "remote/api/src/signal-service.ts",
+          "line": 1040,
+          "end_line": 1047,
+          "label": "relay to peer"
+        }
+      ],
+      "pos": [
+        910,
+        40
+      ],
+      "size": [
+        180,
+        60
+      ]
+    },
+    {
+      "id": "messaging",
+      "type": "external",
+      "label": "Messaging connections",
+      "sublabel": "Slack, Discord, Telegram",
+      "explanation": "External chat workspaces where this computer's agents answer. Slack and Telegram post their events to Signal, which checks the signature or secret first, and Signal itself holds the Discord bot's Gateway connection.",
+      "sources": [
+        {
+          "path": "remote/api/src/app.ts",
+          "line": 376,
+          "end_line": 399,
+          "label": "Slack events"
+        },
+        {
+          "path": "remote/api/src/app.ts",
+          "line": 632,
+          "end_line": 645,
+          "label": "Telegram updates"
+        },
+        {
+          "path": "remote/api/src/discord-gateway.ts",
+          "line": 209,
+          "end_line": 220,
+          "label": "Discord Gateway"
+        }
+      ],
+      "pos": [
+        1200,
+        40
+      ],
+      "size": [
+        180,
+        60
+      ]
+    },
+    {
+      "id": "renderer",
+      "type": "frontend",
+      "label": "Desktop renderer",
+      "sublabel": "SolidJS UI + preload bridge",
+      "explanation": "The window the user sees. It holds only what the current screen needs and reaches the rest of the app through a narrow typed bridge that the preload script exposes as window.openbot.",
+      "sources": [
+        {
+          "path": "docs/architecture/structure.md",
+          "line": 147,
+          "end_line": 149,
+          "label": "screen-only state"
+        },
+        {
+          "path": "src/preload/index.ts",
+          "line": 478,
+          "end_line": 485,
+          "label": "IPC invoke"
+        },
+        {
+          "path": "src/preload/index.ts",
+          "line": 1900,
+          "end_line": 1900,
+          "label": "contextBridge"
+        }
+      ],
+      "pos": [
+        40,
+        220
+      ],
+      "size": [
+        180,
+        60
+      ]
+    },
+    {
+      "id": "main",
+      "type": "backend",
+      "label": "Electron main process",
+      "sublabel": "trusted IPC, event forwarding",
+      "explanation": "The app control center. It refuses IPC from untrusted pages, pushes each agent event to the windows that show that conversation, and asks the Account API for the host tickets that Signal requires.",
+      "sources": [
+        {
+          "path": "src/main/trusted-ipc.ts",
+          "line": 105,
+          "end_line": 117,
+          "label": "trusted IPC check"
+        },
+        {
+          "path": "src/main/renderer-forwarders.ts",
+          "line": 154,
+          "end_line": 170,
+          "label": "forward agent events"
+        },
+        {
+          "path": "src/main/application-services.ts",
+          "line": 966,
+          "end_line": 982,
+          "label": "host and route tickets"
+        }
+      ],
+      "pos": [
+        330,
+        220
+      ],
+      "size": [
+        180,
+        60
+      ]
+    },
+    {
+      "id": "agentService",
+      "type": "backend",
+      "label": "AgentService",
+      "sublabel": "agent runtime, in main process",
+      "explanation": "The agent runtime from src/backend, built and run inside the main process. Its ProviderRuntime picks a provider driver, creates the client, starts it, and listens to its notifications.",
+      "sources": [
+        {
+          "path": "src/main/application-services.ts",
+          "line": 2427,
+          "end_line": 2432,
+          "label": "main builds AgentService"
+        },
+        {
+          "path": "src/backend/agent/provider-runtime.ts",
+          "line": 3518,
+          "end_line": 3536,
+          "label": "create and start client"
+        },
+        {
+          "path": "src/backend/agent-service.ts",
+          "line": 1089,
+          "end_line": 1110,
+          "label": "provider notifications"
+        }
+      ],
+      "pos": [
+        620,
+        370
+      ],
+      "size": [
+        180,
+        60
+      ]
+    },
+    {
+      "id": "teamHost",
+      "type": "backend",
+      "label": "Remote host links",
+      "sublabel": "Team API, WebRTC peer, ingress",
+      "explanation": "How this computer serves the outside world. A loopback HTTP server answers Team API calls, a WebRTC peer joins Signal as the host, and a separate ingress socket receives Slack, Discord and Telegram deliveries from Signal.",
+      "sources": [
+        {
+          "path": "src/main/team-api-server.ts",
+          "line": 984,
+          "end_line": 987,
+          "label": "loopback Team API"
+        },
+        {
+          "path": "src/renderer/src/features/team/team-webrtc.ts",
+          "line": 385,
+          "end_line": 399,
+          "label": "host hello to Signal"
+        },
+        {
+          "path": "src/main/signal-ingress.ts",
+          "line": 698,
+          "end_line": 724,
+          "label": "ingress socket"
+        }
+      ],
+      "pos": [
+        910,
+        220
+      ],
+      "size": [
+        180,
+        60
+      ]
+    },
+    {
+      "id": "agentDataDb",
+      "type": "database",
+      "label": "agent-data.db",
+      "sublabel": "shared tables, utility process",
+      "explanation": "One SQLite file that holds the tables agents create for themselves. A separate Electron utility process opens it and runs the SQL, so this data stays out of openbot.db.",
+      "sources": [
+        {
+          "path": "src/backend/agent-data/agent-tables.ts",
+          "line": 41,
+          "end_line": 50,
+          "label": "file name"
+        },
+        {
+          "path": "src/main/agent-database-host-process.ts",
+          "line": 16,
+          "end_line": 20,
+          "label": "utility process"
+        },
+        {
+          "path": "src/backend/agent-data/agent-database-host.ts",
+          "line": 384,
+          "end_line": 400,
+          "label": "runs SQL"
+        }
+      ],
+      "pos": [
+        950,
+        370
+      ],
+      "size": [
+        180,
+        60
+      ]
+    },
+    {
+      "id": "openbotDb",
+      "type": "database",
+      "label": "openbot.db",
+      "sublabel": "SQLite in Electron userData",
+      "explanation": "The local source of truth for agents, threads, queues and attachments. The main process opens it with node:sqlite in the app data folder, and each thread row is tied to the provider session that serves it.",
+      "sources": [
+        {
+          "path": "src/backend/database/database-core.ts",
+          "line": 51,
+          "end_line": 72,
+          "label": "open openbot.db"
+        },
+        {
+          "path": "src/main/application-services.ts",
+          "line": 1424,
+          "end_line": 1428,
+          "label": "userData path"
+        },
+        {
+          "path": "docs/architecture/structure.md",
+          "line": 71,
+          "end_line": 72,
+          "label": "source of truth"
+        }
+      ],
+      "pos": [
+        290,
+        370
+      ],
+      "size": [
+        180,
+        60
+      ]
+    },
+    {
+      "id": "codex",
+      "type": "backend",
+      "label": "Codex app-server",
+      "sublabel": "child process",
+      "explanation": "For a Codex agent, OpenBot launches the codex CLI as app-server listening on stdio. The two sides talk by writing one JSON-RPC message per line on the child's stdin and stdout.",
+      "sources": [
+        {
+          "path": "src/backend/provider-drivers.ts",
+          "line": 874,
+          "end_line": 893,
+          "label": "Codex driver"
+        },
+        {
+          "path": "src/backend/app-server-client.ts",
+          "line": 210,
+          "end_line": 235,
+          "label": "spawn app-server"
+        },
+        {
+          "path": "src/backend/app-server-client.ts",
+          "line": 765,
+          "end_line": 770,
+          "label": "write to stdin"
+        }
+      ],
+      "pos": [
+        460,
+        520
+      ],
+      "size": [
+        180,
+        60
+      ]
+    },
+    {
+      "id": "claude",
+      "type": "backend",
+      "label": "Claude Code CLI",
+      "sublabel": "child process via Agent SDK",
+      "explanation": "For a Claude agent, OpenBot drives the Claude Code CLI through the Claude Agent SDK, which starts the CLI as its own child process and streams the conversation with it.",
+      "sources": [
+        {
+          "path": "src/backend/provider-drivers.ts",
+          "line": 914,
+          "end_line": 933,
+          "label": "Claude driver"
+        },
+        {
+          "path": "src/backend/claude-client.ts",
+          "line": 20,
+          "end_line": 27,
+          "label": "Agent SDK import"
+        },
+        {
+          "path": "src/backend/claude-client.ts",
+          "line": 937,
+          "end_line": 946,
+          "label": "process spawner"
+        }
+      ],
+      "pos": [
+        780,
+        520
+      ],
+      "size": [
+        180,
+        60
+      ]
+    },
+    {
+      "id": "providerHomes",
+      "type": "database",
+      "label": "Provider home folders",
+      "sublabel": "~/.codex, ~/.claude, ...",
+      "explanation": "Each provider CLI keeps its own sign-in and resume state in its home folder. That state belongs to the provider, not to OpenBot's conversation storage.",
+      "sources": [
+        {
+          "path": "src/backend/process-confinement.ts",
+          "line": 371,
+          "end_line": 373,
+          "label": "CODEX_HOME"
+        },
+        {
+          "path": "src/backend/claude-user-config.ts",
+          "line": 6,
+          "end_line": 8,
+          "label": "Claude config dir"
+        },
+        {
+          "path": "docs/architecture/structure.md",
+          "line": 92,
+          "end_line": 94,
+          "label": "provider-owned state"
+        }
+      ],
+      "pos": [
+        620,
+        650
+      ],
+      "size": [
+        180,
+        60
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Cloudflare",
+      "wraps": [
+        "d1",
+        "authApi"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "Phones and browsers",
+      "wraps": [
+        "clients"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "Self-hosted Signal service",
+      "wraps": [
+        "signal"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "User's computer: OpenBot desktop app",
+      "wraps": [
+        "renderer",
+        "main",
+        "agentService",
+        "teamHost",
+        "agentDataDb",
+        "openbotDb",
+        "codex",
+        "claude",
+        "providerHomes"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "accounts",
+      "from": "authApi",
+      "to": "d1",
+      "label": "accounts"
+    },
+    {
+      "id": "client-ticket",
+      "from": "clients",
+      "to": "authApi",
+      "label": "ticket",
+      "variant": "security"
+    },
+    {
+      "id": "client-signal",
+      "from": "clients",
+      "to": "signal",
+      "label": "SDP/ICE"
+    },
+    {
+      "id": "chat-webhooks",
+      "from": "messaging",
+      "to": "signal",
+      "label": "events"
+    },
+    {
+      "id": "host-ticket",
+      "from": "main",
+      "to": "authApi",
+      "label": "host tickets",
+      "variant": "security",
+      "labelDy": -30
+    },
+    {
+      "id": "client-rtc",
+      "from": "clients",
+      "to": "teamHost",
+      "label": "WebRTC data channel",
+      "variant": "dashed",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "host-signal",
+      "from": "teamHost",
+      "to": "signal",
+      "label": "host hello"
+    },
+    {
+      "id": "ingress",
+      "from": "signal",
+      "to": "teamHost",
+      "label": "chat events"
+    },
+    {
+      "id": "ui-ipc",
+      "from": "renderer",
+      "to": "main",
+      "label": "typed IPC"
+    },
+    {
+      "id": "events-to-ui",
+      "from": "main",
+      "to": "renderer",
+      "label": "agent events",
+      "variant": "dashed"
+    },
+    {
+      "id": "main-calls",
+      "from": "main",
+      "to": "agentService",
+      "label": "calls, events"
+    },
+    {
+      "id": "host-calls",
+      "from": "teamHost",
+      "to": "agentService",
+      "label": "Team API"
+    },
+    {
+      "id": "agent-sql",
+      "from": "agentService",
+      "to": "agentDataDb",
+      "label": "agent SQL"
+    },
+    {
+      "id": "write-db",
+      "from": "agentService",
+      "to": "openbotDb",
+      "label": "write projections"
+    },
+    {
+      "id": "start-codex",
+      "from": "agentService",
+      "to": "codex",
+      "label": "spawn, JSON-RPC on stdio",
+      "variant": "emphasis"
+    },
+    {
+      "id": "start-claude",
+      "from": "agentService",
+      "to": "claude",
+      "label": "spawn via Agent SDK",
+      "variant": "emphasis"
+    },
+    {
+      "id": "codex-home",
+      "from": "codex",
+      "to": "providerHomes",
+      "label": "sign-in, resume"
+    },
+    {
+      "id": "claude-home",
+      "from": "claude",
+      "to": "providerHomes",
+      "label": "sign-in, resume"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Who owns which state",
+      "items": [
+        "openbot.db on the user's computer: agents, threads, queues, and which provider session serves each thread",
+        "Provider home folders: each CLI's own sign-in and resume state",
+        "agent-data.db: tables the agents create for themselves",
+        "D1 on Cloudflare: accounts and server memberships",
+        "Signal: mostly in-memory state, plus a signed snapshot on disk for restarts; it checks tickets and relays"
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Left out",
+      "items": [
+        "Other providers (Grok, Gemini, Cursor, ACP agents and more) follow the same driver pattern as Codex and Claude",
+        "Cloudflare also runs site-router and mobile-updates Workers that serve files from R2, plus an email-relay Worker the Account API calls to send mail"
+      ]
+    }
+  ]
+}

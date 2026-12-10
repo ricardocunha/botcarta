@@ -1,0 +1,450 @@
+{
+  "schema_version": 3,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "OpenBot: the states of one routine run",
+    "subtitle": "A routine run copies the status of its queued message to the agent, so the way the agent's turn ends decides whether the run succeeds, ends quiet, fails, or is cut short.",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "legend": {
+      "entries": {
+        "failure": {
+          "label": "failure"
+        },
+        "decision": {
+          "label": "branch"
+        }
+      }
+    },
+    "repository": {
+      "url": "https://github.com/nightly-labs/openbot",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "690d1fe1b60cd9fec3f020ea258c2caa273038f9"
+    }
+  },
+  "mainPath": [
+    "trigger",
+    "queued",
+    "running",
+    "succeeded"
+  ],
+  "states": [
+    {
+      "id": "trigger",
+      "type": "start",
+      "label": "Trigger fires",
+      "sublabel": "due time or signed webhook",
+      "tag": "derived",
+      "step": "01",
+      "explanation": "A routine has one trigger: the scheduler's due pass finds that its next time has come, or a signed request reaches its webhook route. This moment is not a stored status. A webhook event that repeats a delivery ID, misses the event type or filters, or reaches a paused routine stops here and makes no run. A mismatch or a paused routine leaves an ignored receipt. A repeat is caught by the receipt of the first delivery.",
+      "sources": [
+        {
+          "path": "src/backend/agent/routine-scheduler.ts",
+          "line": 1003,
+          "end_line": 1053,
+          "label": "schedule due pass"
+        },
+        {
+          "path": "src/backend/agent/routine-scheduler.ts",
+          "line": 462,
+          "end_line": 479,
+          "label": "webhook receive"
+        },
+        {
+          "path": "src/backend/routine-store.ts",
+          "line": 523,
+          "end_line": 577,
+          "label": "webhook: ignore or create run"
+        }
+      ]
+    },
+    {
+      "id": "queued",
+      "type": "waiting",
+      "label": "Queued",
+      "sublabel": "row saved, message queued",
+      "tag": "queued",
+      "step": "02",
+      "explanation": "OpenBot saves a run row with status queued, then puts the routine instruction in the agent's mailbox as a delivery and links the two. The run stays queued while that delivery waits its turn or is still starting.",
+      "sources": [
+        {
+          "path": "src/backend/routine-store.ts",
+          "line": 1102,
+          "end_line": 1133,
+          "label": "insert run as queued"
+        },
+        {
+          "path": "src/backend/agent/routine-scheduler.ts",
+          "line": 1185,
+          "end_line": 1212,
+          "label": "enqueue and attach delivery"
+        },
+        {
+          "path": "src/backend/agent/delivery-content.ts",
+          "line": 74,
+          "end_line": 78,
+          "label": "queued or starting maps to queued"
+        }
+      ]
+    },
+    {
+      "id": "check",
+      "type": "decision",
+      "label": "Check script",
+      "sublabel": "scheduled runs only",
+      "tag": "derived",
+      "explanation": "If the routine names a check script and the run came from its schedule, OpenBot runs that script before it queues the message. A last output line of {\"wakeAgent\": false} ends the run with no turn at all; any other result, error, or timeout wakes the agent. The stored status stays queued while the script runs.",
+      "sources": [
+        {
+          "path": "src/backend/agent/routine-scheduler.ts",
+          "line": 1084,
+          "end_line": 1090,
+          "label": "fork run when script is set"
+        },
+        {
+          "path": "src/backend/agent/routine-scheduler.ts",
+          "line": 1154,
+          "end_line": 1173,
+          "label": "skip marks succeeded"
+        },
+        {
+          "path": "src/backend/agent/routine-check-script.ts",
+          "line": 145,
+          "end_line": 175,
+          "label": "skip or wake"
+        }
+      ]
+    },
+    {
+      "id": "running",
+      "type": "active",
+      "label": "Running",
+      "sublabel": "agent turn in progress",
+      "tag": "running",
+      "step": "03",
+      "explanation": "The drain scheduler starts a provider turn for the agent and marks the delivery running with that turn's ID. The run follows it into running and stays there while the agent works.",
+      "sources": [
+        {
+          "path": "src/backend/agent/drain-scheduler.ts",
+          "line": 1255,
+          "end_line": 1270,
+          "label": "turn starts, delivery running"
+        },
+        {
+          "path": "src/backend/mailbox-store.ts",
+          "line": 3220,
+          "end_line": 3248,
+          "label": "markRunning"
+        },
+        {
+          "path": "src/backend/agent/delivery-content.ts",
+          "line": 79,
+          "end_line": 80,
+          "label": "running maps to running"
+        }
+      ]
+    },
+    {
+      "id": "needs_attention",
+      "type": "waiting",
+      "label": "Needs attention",
+      "sublabel": "waiting for a person",
+      "tag": "needs-attention",
+      "explanation": "When the turn stops for a person, such as a tool approval, a question, or a browser takeover, the run moves to needs-attention. Once the person answers, it goes back to running.",
+      "sources": [
+        {
+          "path": "src/backend/agent/routine-scheduler.ts",
+          "line": 969,
+          "end_line": 989,
+          "label": "mark and clear needs-attention"
+        },
+        {
+          "path": "src/backend/agent/attention-registry.ts",
+          "line": 1598,
+          "end_line": 1608,
+          "label": "held approval"
+        },
+        {
+          "path": "src/backend/agent/attention-registry.ts",
+          "line": 868,
+          "end_line": 875,
+          "label": "answered, back to running"
+        }
+      ]
+    },
+    {
+      "id": "succeeded",
+      "type": "success",
+      "label": "Succeeded",
+      "sublabel": "answer shown",
+      "tag": "succeeded",
+      "step": "04",
+      "explanation": "The turn completed with no failure reason, so the delivery ends completed and the run becomes succeeded. The agent's answer stays in the chat. A check script that said not to wake the agent also lands here, without any turn.",
+      "sources": [
+        {
+          "path": "src/backend/agent/turn-lifecycle.ts",
+          "line": 3766,
+          "end_line": 3788,
+          "label": "delivery marked terminal"
+        },
+        {
+          "path": "src/backend/agent/delivery-content.ts",
+          "line": 81,
+          "end_line": 82,
+          "label": "completed, no error"
+        },
+        {
+          "path": "src/backend/agent/routine-scheduler.ts",
+          "line": 956,
+          "end_line": 967,
+          "label": "run follows delivery"
+        }
+      ]
+    },
+    {
+      "id": "quiet",
+      "type": "success",
+      "label": "Succeeded, quiet",
+      "sublabel": "nothing to report",
+      "tag": "derived",
+      "explanation": "A scheduled, script, or webhook run can end with no news when the agent calls routine_no_update or answers only [[no-update]]. Its answer is folded away and no notification fires, but the stored status is still succeeded. A Test run and a run that reported a failure never end quiet.",
+      "sources": [
+        {
+          "path": "src/backend/agent/routine-quiet-runs.ts",
+          "line": 36,
+          "end_line": 38,
+          "label": "which runs may be quiet"
+        },
+        {
+          "path": "src/backend/agent/turn-lifecycle.ts",
+          "line": 3608,
+          "end_line": 3639,
+          "label": "quiet turn decision"
+        },
+        {
+          "path": "src/backend/agent/routine-quiet-runs.ts",
+          "line": 85,
+          "end_line": 110,
+          "label": "fold the answer"
+        }
+      ]
+    },
+    {
+      "id": "failed",
+      "type": "failure",
+      "label": "Failed",
+      "sublabel": "provider error or reported",
+      "tag": "failed",
+      "explanation": "A run fails when the provider turn fails, or when the agent calls routine_report_failure: that turn still completes, but its failure reason is saved on the delivery, which turns the run into failed. A run whose message could not be queued also fails.",
+      "sources": [
+        {
+          "path": "src/backend/agent/turn-lifecycle.ts",
+          "line": 3778,
+          "end_line": 3786,
+          "label": "reported reason saved"
+        },
+        {
+          "path": "src/backend/agent/delivery-content.ts",
+          "line": 81,
+          "end_line": 84,
+          "label": "completed with error is failed"
+        },
+        {
+          "path": "src/backend/agent/routine-scheduler.ts",
+          "line": 1251,
+          "end_line": 1259,
+          "label": "enqueue error"
+        }
+      ]
+    },
+    {
+      "id": "interrupted",
+      "type": "neutral",
+      "label": "Interrupted",
+      "sublabel": "turn cut off",
+      "tag": "interrupted",
+      "explanation": "If the agent's turn is interrupted, or OpenBot restarts before the turn reaches a confirmed end, the delivery ends interrupted and the run follows. After a restart, a scheduled run whose routine uses the run-once missed policy can be put back in the queue instead, if the routine has not changed and no later run exists.",
+      "sources": [
+        {
+          "path": "src/backend/agent/boot-recovery.ts",
+          "line": 292,
+          "end_line": 295,
+          "label": "restart reason"
+        },
+        {
+          "path": "src/backend/agent/boot-recovery.ts",
+          "line": 412,
+          "end_line": 448,
+          "label": "requeue or mark interrupted"
+        },
+        {
+          "path": "src/backend/agent/routine-scheduler.ts",
+          "line": 321,
+          "end_line": 345,
+          "label": "which runs retry"
+        }
+      ]
+    },
+    {
+      "id": "cancelled",
+      "type": "neutral",
+      "label": "Cancelled",
+      "sublabel": "stopped or skipped",
+      "tag": "cancelled",
+      "explanation": "A person can stop a live run, and deleting the routine cancels its open runs. A run is also cancelled when its routine skips runs at a usage limit, and a due time that is skipped because the last run is still open is saved as a cancelled row.",
+      "sources": [
+        {
+          "path": "src/backend/agent/routine-scheduler.ts",
+          "line": 481,
+          "end_line": 575,
+          "label": "delete and stopRun"
+        },
+        {
+          "path": "src/backend/agent/routine-scheduler.ts",
+          "line": 1141,
+          "end_line": 1153,
+          "label": "usage limit skip"
+        },
+        {
+          "path": "src/backend/routine-store.ts",
+          "line": 995,
+          "end_line": 1016,
+          "label": "skipped time saved as cancelled"
+        }
+      ]
+    }
+  ],
+  "transitions": [
+    {
+      "id": "trigger-queued",
+      "from": "trigger",
+      "to": "queued",
+      "label": "run saved"
+    },
+    {
+      "id": "queued-running",
+      "from": "queued",
+      "to": "running",
+      "label": "starts"
+    },
+    {
+      "id": "running-succeeded",
+      "from": "running",
+      "to": "succeeded",
+      "label": "completes",
+      "variant": "emphasis"
+    },
+    {
+      "id": "trigger-cancelled",
+      "from": "trigger",
+      "to": "cancelled",
+      "label": "skipped",
+      "variant": "dashed"
+    },
+    {
+      "id": "queued-check",
+      "from": "queued",
+      "to": "check",
+      "label": "check script"
+    },
+    {
+      "id": "check-queued",
+      "from": "check",
+      "to": "queued",
+      "label": "agent wakes"
+    },
+    {
+      "id": "check-succeeded",
+      "from": "check",
+      "to": "succeeded",
+      "label": "wakeAgent false"
+    },
+    {
+      "id": "queued-failed",
+      "from": "queued",
+      "to": "failed",
+      "label": "run fails",
+      "variant": "security"
+    },
+    {
+      "id": "queued-cancelled",
+      "from": "queued",
+      "to": "cancelled",
+      "label": "stopped or deleted"
+    },
+    {
+      "id": "running-needs",
+      "from": "running",
+      "to": "needs_attention",
+      "label": "blocked"
+    },
+    {
+      "id": "needs-running",
+      "from": "needs_attention",
+      "to": "running",
+      "label": "person answers"
+    },
+    {
+      "id": "running-quiet",
+      "from": "running",
+      "to": "quiet",
+      "label": "no-update"
+    },
+    {
+      "id": "running-failed",
+      "from": "running",
+      "to": "failed",
+      "label": "run fails",
+      "variant": "security"
+    },
+    {
+      "id": "running-interrupted",
+      "from": "running",
+      "to": "interrupted",
+      "label": "interrupted or restart"
+    },
+    {
+      "id": "running-queued",
+      "from": "running",
+      "to": "queued",
+      "label": "requeued"
+    },
+    {
+      "id": "running-cancelled",
+      "from": "running",
+      "to": "cancelled",
+      "label": "stopped or deleted"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "slate",
+      "title": "Stored and derived states",
+      "items": [
+        "Seven boxes are values of RoutineRunStatus: queued, running, needs-attention, succeeded, failed, interrupted, cancelled.",
+        "Trigger fires, Check script, and Succeeded, quiet come from code paths; the run row never stores them.",
+        "Most changes copy the status of the run's mailbox delivery through routineStatusForDelivery."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Quiet is still a success",
+      "items": [
+        "Only scheduled, script, and webhook runs can end quiet; nobody is waiting for their answer.",
+        "A quiet run hides its answer and skips the notification, but its status is succeeded.",
+        "Calling routine_report_failure makes the run failed, even after a no-update call."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Scope",
+      "items": [
+        "This follows an agent routine. A channel routine has its own scheduler and the same statuses except interrupted.",
+        "A webhook event that misses the filters or reaches a paused routine leaves an ignored receipt and no run. A duplicate is caught by the first delivery's receipt.",
+        "A Test run from the routine editor also enters at Queued and never runs the check script.",
+        "Routine flows, which pass a run's answer to other agents, are not shown."
+      ]
+    }
+  ]
+}

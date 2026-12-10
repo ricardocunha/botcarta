@@ -40,7 +40,7 @@
       "type": "backend",
       "label": "Channel logic",
       "sublabel": "ChannelService",
-      "explanation": "The coordinator for every channel. It saves the post, decides who owns the request, and hands each owner an assignment. Commands for one channel run one at a time.",
+      "explanation": "The coordinator for every channel. It saves the post, decides who owns the request, and hands each owner an assignment. Commands for one channel run one at a time, except stop and archive.",
       "sources": [
         {
           "path": "src/backend/channel-service.ts",
@@ -455,7 +455,7 @@
       "dot": "amber",
       "title": "How the channel keeps context",
       "items": [
-        "The summary keeps the newest half of the transcript share as raw messages and folds the rest, with a version and a through-sequence.",
+        "Once the transcript passes three quarters of its share, the summary folds the older messages and keeps about the newest three eighths of the share as raw messages, with a version and a through-sequence.",
         "Editing the text of a stored message resets any summary or cursor that already covered it.",
         "When the provider compacts a session, its cursor resets, so the next packet is complete again."
       ]

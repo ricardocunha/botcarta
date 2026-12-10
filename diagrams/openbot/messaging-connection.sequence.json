@@ -1,0 +1,549 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "OpenBot: how a Slack message reaches an agent and back",
+    "subtitle": "Slack reaches this computer only through the Signal service, the Slack Orchestrator answers simple requests itself and hands longer work to one teammate, and the answer goes from this computer straight back to Slack.",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/nightly-labs/openbot",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "690d1fe1b60cd9fec3f020ea258c2caa273038f9"
+    },
+    "legend": {
+      "entries": {
+        "emphasis": {
+          "label": "main path"
+        },
+        "dashed": {
+          "label": "status or reaction in Slack"
+        },
+        "default": {
+          "label": "internal call"
+        },
+        "return": {
+          "label": "return or result"
+        }
+      }
+    }
+  },
+  "participants": [
+    {
+      "id": "person",
+      "type": "external",
+      "icon": "person",
+      "label": "Slack user",
+      "sublabel": "workspace member",
+      "explanation": "Anyone who can post in the connected Slack workspace. A mention of @OpenBot, a direct message, or a reply in a thread that OpenBot already answers counts as a request; other channel messages are ignored.",
+      "sources": [
+        {
+          "path": "src/backend/messaging/slack/slack-events.ts",
+          "line": 10,
+          "end_line": 69,
+          "label": "what counts as a request"
+        },
+        {
+          "path": "apps/slack-app/production/manifest.json",
+          "line": 40,
+          "end_line": 52,
+          "label": "subscribed bot events"
+        }
+      ]
+    },
+    {
+      "id": "slack",
+      "type": "external",
+      "label": "Slack",
+      "sublabel": "Events + Web API",
+      "explanation": "The one OpenBot Slack app sends every workspace's events and button presses to a single OpenBot URL. Replies come back to Slack as Web API calls made from this computer.",
+      "sources": [
+        {
+          "path": "apps/slack-app/production/manifest.json",
+          "line": 39,
+          "end_line": 56,
+          "label": "events and interactivity URL"
+        },
+        {
+          "path": "src/backend/messaging/slack/slack-web-api.ts",
+          "line": 1,
+          "end_line": 30,
+          "label": "slack.com Web API client"
+        }
+      ]
+    },
+    {
+      "id": "signal",
+      "type": "cloud",
+      "label": "Signal",
+      "sublabel": "hooks.openbot.run",
+      "explanation": "OpenBot's relay in the cloud. It checks Slack's signature with the app's signing secret, finds the open socket of the computer that holds this workspace's route, passes the exact body on, and returns that computer's answer to Slack.",
+      "sources": [
+        {
+          "path": "remote/api/src/app.ts",
+          "line": 376,
+          "end_line": 437,
+          "label": "POST /v1/slack/events"
+        },
+        {
+          "path": "remote/api/src/signal-service.ts",
+          "line": 1388,
+          "end_line": 1440,
+          "label": "deliverSlack"
+        },
+        {
+          "path": "remote/api/src/app.ts",
+          "line": 801,
+          "end_line": 842,
+          "label": "wakes and chatter"
+        }
+      ]
+    },
+    {
+      "id": "ingress",
+      "type": "backend",
+      "label": "SignalIngress",
+      "sublabel": "main process",
+      "explanation": "A plain WebSocket client in the desktop main process that keeps one outbound connection to Signal, so the computer needs no public address. It hands each slack-delivery frame to the messaging handler and sends the status back.",
+      "sources": [
+        {
+          "path": "src/main/signal-ingress.ts",
+          "line": 715,
+          "end_line": 733,
+          "label": "hello with route tickets"
+        },
+        {
+          "path": "src/main/signal-ingress.ts",
+          "line": 1091,
+          "end_line": 1115,
+          "label": "slack-delivery handling"
+        },
+        {
+          "path": "src/main/application-services.ts",
+          "line": 966,
+          "end_line": 988,
+          "label": "built in main"
+        }
+      ]
+    },
+    {
+      "id": "messaging",
+      "type": "backend",
+      "label": "Messaging",
+      "sublabel": "MessagingService",
+      "explanation": "Owns the live messaging connection for the workspace. Its Slack transport turns the raw event into an inbound message, and its Slack adapter posts status messages, reactions and the final answer to Slack.",
+      "sources": [
+        {
+          "path": "src/backend/messaging/slack/slack-events-transport.ts",
+          "line": 63,
+          "end_line": 100,
+          "label": "parse and dedupe event"
+        },
+        {
+          "path": "src/backend/messaging/messaging-service.ts",
+          "line": 1462,
+          "end_line": 1720,
+          "label": "receive and route"
+        },
+        {
+          "path": "src/backend/messaging/messaging-service.ts",
+          "line": 2142,
+          "end_line": 2297,
+          "label": "status and final post"
+        }
+      ]
+    },
+    {
+      "id": "threads",
+      "type": "backend",
+      "label": "Thread links",
+      "sublabel": "MessagingThreads",
+      "explanation": "The platform-free half of messaging. It links each Slack thread to one agent and its own execution thread, queues the message in that agent's mailbox, builds the prompt, and reports turn starts and ends.",
+      "sources": [
+        {
+          "path": "src/backend/messaging/messaging-threads.ts",
+          "line": 648,
+          "end_line": 723,
+          "label": "receive and enqueue"
+        },
+        {
+          "path": "src/backend/messaging/messaging-threads.ts",
+          "line": 777,
+          "end_line": 823,
+          "label": "prepare prompt"
+        },
+        {
+          "path": "src/backend/messaging/messaging-threads.ts",
+          "line": 863,
+          "end_line": 945,
+          "label": "turn events"
+        }
+      ]
+    },
+    {
+      "id": "scheduler",
+      "type": "backend",
+      "label": "Scheduler",
+      "sublabel": "DrainScheduler",
+      "explanation": "Starts agent turns from the mailbox. Slack work runs in a separate messaging lane of the agent, so it does not wait behind the agent's own chat, but one external turn still runs at a time.",
+      "sources": [
+        {
+          "path": "src/backend/agent/drain-scheduler.ts",
+          "line": 960,
+          "end_line": 973,
+          "label": "asks MessagingThreads.prepare"
+        },
+        {
+          "path": "src/backend/agent/drain-scheduler.ts",
+          "line": 185,
+          "end_line": 185,
+          "label": "messagingLane"
+        },
+        {
+          "path": "src/backend/mailbox-store.ts",
+          "line": 352,
+          "end_line": 352,
+          "label": "MESSAGING_LANE"
+        }
+      ]
+    },
+    {
+      "id": "orchestrator",
+      "type": "backend",
+      "label": "Orchestrator",
+      "sublabel": "Slack Orchestrator",
+      "explanation": "A normal agent that OpenBot adds when Slack is connected. It receives every new conversation, answers simple requests itself, and gives longer work to the one teammate whose description fits best.",
+      "sources": [
+        {
+          "path": "src/backend/messaging/slack/slack-orchestrator.ts",
+          "line": 4,
+          "end_line": 28,
+          "label": "standing instructions"
+        },
+        {
+          "path": "src/backend/messaging/messaging-service.ts",
+          "line": 1606,
+          "end_line": 1619,
+          "label": "new conversation goes here"
+        },
+        {
+          "path": "src/backend/messaging/messaging-service.ts",
+          "line": 1739,
+          "end_line": 1756,
+          "label": "delegated status text"
+        }
+      ]
+    },
+    {
+      "id": "teammate",
+      "type": "backend",
+      "label": "Teammate",
+      "sublabel": "another agent",
+      "explanation": "Another agent on this computer that gets the request through send_message. Its result goes back to the orchestrator, either as its own reply or as its final text that OpenBot relays, and that result keeps the Slack origin of the request.",
+      "sources": [
+        {
+          "path": "src/backend/agent/openbot-tool-router.ts",
+          "line": 4347,
+          "end_line": 4410,
+          "label": "send_message with messagingReturn"
+        },
+        {
+          "path": "src/backend/agent/turn-lifecycle.ts",
+          "line": 4552,
+          "end_line": 4582,
+          "label": "relays the final text"
+        },
+        {
+          "path": "src/backend/mailbox-store.ts",
+          "line": 657,
+          "end_line": 680,
+          "label": "answerReturn"
+        }
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "from": 150,
+      "to": 502,
+      "label": "1. Slack to this computer"
+    },
+    {
+      "from": 512,
+      "to": 868,
+      "label": "2. Route to the Slack Orchestrator"
+    },
+    {
+      "from": 878,
+      "to": 1108,
+      "label": "3. Ask one teammate"
+    },
+    {
+      "from": 1118,
+      "to": 1306,
+      "label": "4. Answer back to Slack"
+    }
+  ],
+  "messages": [
+    {
+      "id": "ask",
+      "from": "person",
+      "to": "slack",
+      "y": 193,
+      "label": "@OpenBot, DM or thread reply",
+      "variant": "emphasis"
+    },
+    {
+      "id": "event-post",
+      "from": "slack",
+      "to": "signal",
+      "y": 225,
+      "label": "POST /v1/slack/events",
+      "variant": "emphasis",
+      "note": "signed by Slack"
+    },
+    {
+      "id": "frame",
+      "from": "signal",
+      "to": "ingress",
+      "y": 287,
+      "label": "slack-delivery frame",
+      "variant": "emphasis",
+      "note": "socket with the route ticket"
+    },
+    {
+      "id": "deliver",
+      "from": "ingress",
+      "to": "messaging",
+      "y": 349,
+      "label": "deliver(teamId, body)",
+      "variant": "default",
+      "note": "drops a repeated event_id"
+    },
+    {
+      "id": "ack-host",
+      "from": "messaging",
+      "to": "ingress",
+      "y": 411,
+      "label": "200",
+      "variant": "return"
+    },
+    {
+      "id": "ack-signal",
+      "from": "ingress",
+      "to": "signal",
+      "y": 443,
+      "label": "slack-delivery-result",
+      "variant": "return"
+    },
+    {
+      "id": "ack-slack",
+      "from": "signal",
+      "to": "slack",
+      "y": 475,
+      "label": "200, or 503 so Slack retries",
+      "variant": "return"
+    },
+    {
+      "id": "route",
+      "from": "messaging",
+      "to": "threads",
+      "y": 527,
+      "label": "receive(): pick the agent",
+      "variant": "default",
+      "note": "new conversation: orchestrator"
+    },
+    {
+      "id": "enqueue",
+      "from": "threads",
+      "to": "scheduler",
+      "y": 589,
+      "label": "queue mailbox delivery",
+      "variant": "default",
+      "note": "messaging origin"
+    },
+    {
+      "id": "eyes",
+      "from": "messaging",
+      "to": "slack",
+      "y": 651,
+      "label": "reactions.add eyes",
+      "variant": "dashed"
+    },
+    {
+      "id": "prepare",
+      "from": "scheduler",
+      "to": "threads",
+      "y": 683,
+      "label": "prepare(delivery)",
+      "variant": "default"
+    },
+    {
+      "id": "prompt",
+      "from": "threads",
+      "to": "scheduler",
+      "y": 715,
+      "label": "execution thread + prompt",
+      "variant": "return",
+      "note": "thread context + workspace facts"
+    },
+    {
+      "id": "start",
+      "from": "scheduler",
+      "to": "orchestrator",
+      "y": 777,
+      "label": "start turn",
+      "variant": "emphasis"
+    },
+    {
+      "id": "started",
+      "from": "threads",
+      "to": "messaging",
+      "y": 809,
+      "label": "turn started",
+      "variant": "default"
+    },
+    {
+      "id": "working",
+      "from": "messaging",
+      "to": "slack",
+      "y": 841,
+      "label": "post Working on it + Stop",
+      "variant": "dashed"
+    },
+    {
+      "id": "delegate",
+      "from": "orchestrator",
+      "to": "teammate",
+      "y": 893,
+      "label": "send_message (messagingReturn)",
+      "variant": "emphasis",
+      "note": "simple requests: answers itself"
+    },
+    {
+      "id": "turn-done",
+      "from": "orchestrator",
+      "to": "threads",
+      "y": 955,
+      "label": "turn completed",
+      "variant": "return"
+    },
+    {
+      "id": "finished",
+      "from": "threads",
+      "to": "messaging",
+      "y": 987,
+      "label": "finished",
+      "variant": "default"
+    },
+    {
+      "id": "status",
+      "from": "messaging",
+      "to": "slack",
+      "y": 1019,
+      "label": "status line + check mark",
+      "variant": "dashed",
+      "note": "e.g. Teammate Sales is working on it"
+    },
+    {
+      "id": "result",
+      "from": "teammate",
+      "to": "orchestrator",
+      "y": 1081,
+      "label": "result reply",
+      "variant": "emphasis"
+    },
+    {
+      "id": "follow-up",
+      "from": "orchestrator",
+      "to": "threads",
+      "y": 1133,
+      "label": "follow-up turn: answer",
+      "variant": "return",
+      "note": "same Slack execution thread"
+    },
+    {
+      "id": "answer-ready",
+      "from": "threads",
+      "to": "messaging",
+      "y": 1195,
+      "label": "finished with answer",
+      "variant": "default"
+    },
+    {
+      "id": "post-answer",
+      "from": "messaging",
+      "to": "slack",
+      "y": 1227,
+      "label": "post answer (chat.update)",
+      "variant": "emphasis",
+      "note": "not via Signal"
+    },
+    {
+      "id": "shown",
+      "from": "slack",
+      "to": "person",
+      "y": 1289,
+      "label": "answer from OpenBot",
+      "variant": "return"
+    }
+  ],
+  "activations": [
+    {
+      "participant": "signal",
+      "from": 220,
+      "to": 480,
+      "type": "cloud"
+    },
+    {
+      "participant": "orchestrator",
+      "from": 772,
+      "to": 960,
+      "type": "backend"
+    },
+    {
+      "participant": "teammate",
+      "from": 888,
+      "to": 1086,
+      "type": "backend"
+    },
+    {
+      "participant": "orchestrator",
+      "from": 1076,
+      "to": 1138,
+      "type": "backend"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "rose",
+      "title": "When this computer is offline",
+      "items": [
+        "No ingress socket holds the workspace, so Signal answers 503 and Slack sends the event again later (remote/api/src/signal-service.ts 1406-1425).",
+        "A channel message that does not address OpenBot gets 200 instead and is dropped (remote/api/src/app.ts 823-838).",
+        "A sleeping hosted server is started, and Signal keeps the waking message for it (remote/api/src/ingress-queue.ts 187-201).",
+        "Docs: Slack retries after about 1 and 5 minutes, then drops the event (docs/messaging.md, Limits)."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "How the answer gets back",
+      "items": [
+        "Posts skip Signal: the Slack adapter calls slack.com/api with the workspace bot token kept on this computer (src/backend/messaging/slack/slack-driver.ts 89-131).",
+        "The check mark is set when the orchestrator's first turn ends; the follow-up answer adds no reaction (messaging-service.ts 2812, 2825).",
+        "No post names the agent. Every post comes from OpenBot."
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "Discord, Telegram, WhatsApp",
+      "items": [
+        "Discord: Signal holds the bot's Gateway connection and sends discord-delivery frames on the same socket; posts also go through Signal at /v1/discord/api (remote/api/src/discord-gateway.ts, signal-service.ts 1247-1250).",
+        "Telegram: one bot for everyone; Signal receives its webhook, holds the bot token, and sends telegram-delivery frames (remote/api/src/app.ts 633, signal-service.ts 1697).",
+        "WhatsApp: no Signal; this computer long-polls the WhatsApp Agent Platform itself (src/backend/messaging/whatsapp-agent/whatsapp-agent-api.ts 148).",
+        "Discord, Telegram and legacy WhatsApp each get their own orchestrator agent (messaging-service.ts 48, 101, 105); a WhatsApp agent key answers with the agent the user picks."
+      ]
+    }
+  ]
+}
