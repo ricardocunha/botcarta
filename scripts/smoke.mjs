@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { ensureArchify } from './pinned.mjs';
+import { launchChrome } from './browser.mjs';
 import { parseTheme } from './contrast.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -16,40 +14,15 @@ const { values: opt } = parseArgs({
 });
 
 const palette = parseTheme(readFileSync(opt.theme, 'utf8'));
-const { ChromeVisualBrowser, findChrome } = await import(join(ensureArchify(), 'bin/visual-check.mjs'));
-const chrome = findChrome();
-if (!chrome) {
-	console.error('Chrome or Chromium not found. Set ARCHIFY_CHROME to its executable.');
+const chrome = await launchChrome().catch((error) => {
+	console.error(error.message);
 	process.exit(1);
-}
-
-const downloads = mkdtempSync(join(tmpdir(), 'gallery-smoke-'));
-const browser = new ChromeVisualBrowser(chrome);
-const session = await browser.sessionPromise;
-await browser.cdp.send('Browser.setDownloadBehavior', { behavior: 'allowAndName', downloadPath: downloads, eventsEnabled: true });
-
-async function evaluate(expression) {
-	const reply = await browser.cdp.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, session);
-	if (reply.exceptionDetails) throw new Error(reply.exceptionDetails.exception?.description ?? reply.exceptionDetails.text);
-	return reply.result.value;
-}
-
-async function open(file, query = '') {
-	const loaded = browser.cdp.waitFor('Page.loadEventFired', session);
-	const navigation = await browser.cdp.send('Page.navigate', { url: pathToFileURL(join(opt.out, file)).href + query }, session);
-	assert.equal(navigation.errorText, undefined, `${file} did not load`);
-	await loaded;
-}
+});
+const { evaluate } = chrome;
+const open = (file, query) => chrome.open(join(opt.out, file), query);
 
 async function exportedPngCorner() {
-	const started = browser.cdp.waitFor('Browser.downloadWillBegin', undefined, 15000);
-	await evaluate(`void Archify.exportMenu.run('png')`);
-	const file = join(downloads, (await started).guid);
-	for (let attempt = 0; attempt < 400; attempt += 1) {
-		if (existsSync(file) && readFileSync(file).subarray(-8, -4).toString('latin1') === 'IEND') break;
-		await new Promise((done) => setTimeout(done, 25));
-	}
-	const base64 = readFileSync(file).toString('base64');
+	const base64 = (await chrome.download(`void Archify.exportMenu.run('png')`)).toString('base64');
 	return evaluate(`(async () => {
 		const bitmap = await createImageBitmap(await (await fetch('data:image/png;base64,${base64}')).blob());
 		const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
@@ -97,6 +70,5 @@ try {
 	console.error(error.message);
 	process.exitCode = 1;
 } finally {
-	await browser.close();
-	rmSync(downloads, { recursive: true, force: true });
+	await chrome.close();
 }

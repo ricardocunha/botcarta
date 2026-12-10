@@ -1,0 +1,65 @@
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { ensureArchify } from './pinned.mjs';
+
+export class ChromeMissingError extends Error {
+	constructor() {
+		super('Chrome or Chromium not found. Set ARCHIFY_CHROME to its executable.');
+	}
+}
+
+export async function launchChrome() {
+	const { ChromeVisualBrowser, findChrome } = await import(join(ensureArchify(), 'bin/visual-check.mjs'));
+	const chrome = findChrome();
+	if (!chrome) throw new ChromeMissingError();
+
+	const downloads = mkdtempSync(join(tmpdir(), 'gallery-chrome-'));
+	const browser = new ChromeVisualBrowser(chrome);
+	const session = await browser.sessionPromise;
+	await browser.cdp.send('Browser.setDownloadBehavior', { behavior: 'allowAndName', downloadPath: downloads, eventsEnabled: true });
+
+	async function evaluate(expression) {
+		const reply = await browser.cdp.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, session);
+		if (reply.exceptionDetails) throw new Error(reply.exceptionDetails.exception?.description ?? reply.exceptionDetails.text);
+		return reply.result.value;
+	}
+
+	async function open(file, query = '') {
+		const loaded = browser.cdp.waitFor('Page.loadEventFired', session);
+		const navigation = await browser.cdp.send('Page.navigate', { url: pathToFileURL(file).href + query }, session);
+		if (navigation.errorText) {
+			loaded.cancel();
+			throw new Error(`${file} did not load: ${navigation.errorText}`);
+		}
+		await loaded;
+	}
+
+	async function download(expression) {
+		let unsubscribe;
+		const finished = new Promise((resolve, reject) => {
+			const timer = setTimeout(() => reject(new Error(`no download finished after ${expression}`)), 15000);
+			unsubscribe = browser.cdp.subscribe(({ method, params }) => {
+				if (method !== 'Browser.downloadProgress' || params.state === 'inProgress') return;
+				clearTimeout(timer);
+				if (params.state === 'completed') resolve(params.guid);
+				else reject(new Error(`the download from ${expression} was ${params.state}`));
+			});
+		});
+		finished.catch(() => {});
+		try {
+			await evaluate(expression);
+			return readFileSync(join(downloads, await finished));
+		} finally {
+			unsubscribe();
+		}
+	}
+
+	async function close() {
+		await browser.close();
+		rmSync(downloads, { recursive: true, force: true });
+	}
+
+	return { evaluate, open, download, close };
+}
