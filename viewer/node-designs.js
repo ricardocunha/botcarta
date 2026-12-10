@@ -8,10 +8,11 @@
 	// mark: 'avatar' is a kind silhouette, 'tile' a rounded square, 'face' the eyes alone.
 	// corner: px, or 'tile' for 20% of the shorter side.
 	// inset, max, gap: the mark's margin from the body, its largest side, and its space to the text.
-	// flush: beside the text the mark keeps the body's full height and never shrinks.
+	// flush: the mark first fills the body's height, then steps down to tiles
+	// set in evenly by at least this many px.
 	const DESIGNS = {
 		avatar: { label: 'Avatars', body: 'plate', mark: 'avatar', eyes: 'dot', corner: 12, inset: 5, max: 44, gap: 9 },
-		icon: { label: 'Icons', body: 'plate', mark: 'tile', eyes: 'scribble', corner: 'tile', inset: 0, max: Infinity, gap: 9, flush: true },
+		icon: { label: 'Icons', body: 'plate', mark: 'tile', eyes: 'scribble', corner: 'tile', inset: 0, max: Infinity, gap: 9, flush: 5 },
 		tile: { label: 'Tiles', body: 'kind', mark: 'face', eyes: 'scribble', corner: 'tile', inset: 3, max: 52, gap: 2 },
 		card: { label: 'Cards', body: 'plate', mark: 'tile', eyes: 'scribble', corner: 12, inset: 8, max: 40, gap: 8 },
 	};
@@ -36,12 +37,14 @@
 	const MIN_SCRIBBLE_PX = 3.2;
 
 	const TEXT_PAD = 7;
-	const PAD_Y = 4;
+	const PAD_Y = 3;
 	const ROW_GAP = 2;
 	const ABOVE_GAP = 3;
 	const ABOVE_MAX = 44;
 	const MIN_MARK = 16;
-	const MIN_FONT = 6;
+	const MIN_FONT = 7;
+	// A two-word row shrinks this far before it splits into one word per line.
+	const NEAR_FULL = 0.95;
 	const RING_CLEARANCE = 3;
 	const INDEX_GAP = 4;
 
@@ -71,6 +74,50 @@
 		return { width: metrics.width, ascent: metrics.fontBoundingBoxAscent, descent: metrics.fontBoundingBoxDescent };
 	}
 
+	// Words a line should not end on: a break after one reads as a dangling phrase.
+	const LEADING = new Set(['a', 'an', 'the', 'and', 'or', 'nor', 'but', 'of', 'to', 'in', 'on', 'at', 'by', 'for', 'from', 'with', 'via', 'as', 'if', 'is', 'my', 'your', 'our', 'its', 'their', 'this', 'that']);
+	const short = (word) => /^[\p{L}\p{N}]{1,3}$/u.test(word);
+
+	// A first line shorter than the second costs a little, so "Phone and browser
+	// / clients" beats "Phone / and browser clients" when both are about as wide.
+	const cost = ({ widths: [first, second] }) => Math.max(first, second) + (first < second ? 0.05 * (first + second) : 0);
+
+	// Two-line forms of a row: the break that leaves the wider line narrowest,
+	// and the narrowest break after a comma, which reads better when it fits.
+	// No break follows a word such as "the" or "and", and no word of three
+	// letters or fewer sits alone on a line. The space at the break stays at
+	// the end of the first line, so it is measured there.
+	function splits(content) {
+		const words = content.trim().split(/\s+/);
+		let even = null;
+		let comma = null;
+		for (let i = 1; i < words.length; i += 1) {
+			if (LEADING.has(words[i - 1].toLowerCase()) || (i === 1 && short(words[0])) || (i === words.length - 1 && short(words[i]))) continue;
+			const lines = [words.slice(0, i).join(' '), words.slice(i).join(' ')];
+			const form = { lines, widths: [canvas.measureText(`${lines[0]} `).width, canvas.measureText(lines[1]).width], weak: words.length === 2, rough: !lines[0].endsWith(',') };
+			if (!even || cost(form) < cost(even)) even = form;
+			if (!form.rough && (!comma || cost(form) < cost(comma))) comma = form;
+		}
+		return [even, comma].filter((form, i, forms) => form && forms.indexOf(form) === i);
+	}
+
+	// A row Archify drew under MIN_FONT is raised to it, so no node text reads smaller.
+	function readRow(text) {
+		const native = Number(text.getAttribute('font-size'));
+		const { width, ascent, descent } = measure(text);
+		const k = Math.max(1, MIN_FONT / native);
+		const wrapped = splits(text.textContent);
+		return {
+			el: text,
+			native,
+			size: native * k,
+			ascent: ascent * k,
+			descent: descent * k,
+			line: { lines: [text.textContent], widths: [width * k] },
+			wrapped: wrapped.map((form) => ({ ...form, widths: form.widths.map((w) => w * k) })),
+		};
+	}
+
 	function seedOf(id) {
 		let hash = 2166136261;
 		for (const char of id) hash = Math.imul(hash ^ char.codePointAt(0), 16777619);
@@ -94,26 +141,28 @@
 			mood: MOODS[sigil?.dataset.semanticSigil] ?? 'open',
 			ringInset: ring ? Number(ring.getAttribute('x')) - box[0] : 0,
 			seed: seedOf(el.dataset.nodeId),
-			rows: texts.filter((text) => text !== index).map((text) => ({ el: text, size: Number(text.getAttribute('font-size')), ...measure(text) })),
+			rows: texts.filter((text) => text !== index).map(readRow),
 			index: index ? { el: index, ...measure(index) } : null,
 			saved: new Map(),
 			mark: null,
 		};
 	}
 
-	const rowHeight = (row, scale) => (row.ascent + row.descent) * scale;
-	const blockHeight = (rows, scales) => rows.reduce((sum, row, i) => sum + rowHeight(row, scales[i]), 0) + ROW_GAP * Math.max(0, rows.length - 1);
+	const lineHeight = (row) => row.ascent + row.descent;
+	const rowHeight = (row, form, scale) => form.lines.length * lineHeight(row) * scale;
+	const blockHeight = (rows, forms, scales) => rows.reduce((sum, row, i) => sum + rowHeight(row, forms[i], scales[i]), 0) + ROW_GAP * Math.max(0, rows.length - 1);
+	const widest = (form) => Math.max(1, ...form.widths);
 
 	// Each row shrinks only as far as its own width needs; height shrinks them all alike.
-	function fit(rows, width, height) {
-		const unscaled = rows.reduce((sum, row) => sum + rowHeight(row, 1), 0) || 1;
+	function fit(rows, forms, width, height) {
+		const unscaled = rows.reduce((sum, row, i) => sum + rowHeight(row, forms[i], 1), 0) || 1;
 		const tall = Math.min(1, (height - ROW_GAP * Math.max(0, rows.length - 1)) / unscaled);
-		return rows.map((row) => Math.min(tall, width / Math.max(1, row.width)));
+		return forms.map((form) => Math.min(tall, width / widest(form)));
 	}
 
-	function stack(rows, scales, top, x, anchor) {
+	function stack(rows, forms, scales, top, x, anchor) {
 		return rows.map((row, i) => {
-			const placed = { x, y: top + row.ascent * scales[i], top, bottom: top + rowHeight(row, scales[i]), anchor };
+			const placed = { x, y: top + row.ascent * scales[i], step: lineHeight(row) * scales[i], lines: forms[i].lines, rough: Boolean(forms[i].rough), top, bottom: top + rowHeight(row, forms[i], scales[i]), anchor };
 			top = placed.bottom + ROW_GAP;
 			return placed;
 		});
@@ -126,71 +175,127 @@
 		return { x: right, y: top + index.ascent, left: right - index.width, top, bottom: top + index.ascent + index.descent };
 	}
 
-	function beside(box, rows, design, inset, size, corner) {
-		const left = box.x + inset + size + design.gap;
-		const scales = fit(rows, box.x + box.w - TEXT_PAD - left, box.h - 2 * PAD_Y);
-		const place = () => stack(rows, scales, box.y + (box.h - blockHeight(rows, scales)) / 2, left, 'start');
+	// Mark sizes to try beside the text, largest first. A flush mark fills the
+	// body's height, then steps down to tiles set in evenly from the edge.
+	function markSizes(box, design, ringInset) {
+		const inset = ringInset ? Math.max(design.inset, ringInset + RING_CLEARANCE) : design.inset;
+		const largest = Math.min(design.max, box.h - 2 * inset);
+		const marks = [{ size: largest, inset }];
+		const next = design.flush ? Math.min(largest - 1, box.h - 2 * Math.max(inset, design.flush)) : largest - 1;
+		for (let size = Math.floor(next); size >= MIN_MARK; size -= 1) marks.push({ size, inset: design.flush ? (box.h - size) / 2 : inset });
+		return marks;
+	}
+
+	function besideColumn(box, design, mark, corner) {
+		const left = box.x + mark.inset + mark.size + design.gap;
+		return { left, width: box.x + box.w - TEXT_PAD - left, room: corner ? corner.left - INDEX_GAP - left : Infinity };
+	}
+
+	function beside(box, rows, forms, design, mark, corner) {
+		const { left, width, room } = besideColumn(box, design, mark, corner);
+		const scales = fit(rows, forms, width, box.h - 2 * PAD_Y);
+		const place = () => stack(rows, forms, scales, box.y + (box.h - blockHeight(rows, forms, scales)) / 2, left, 'start');
 		let placed = place();
 		if (corner) {
-			const room = corner.left - INDEX_GAP - left;
 			placed.forEach((row, i) => {
-				if (row.top < corner.bottom) scales[i] = Math.min(scales[i], room / Math.max(1, rows[i].width));
+				if (row.top < corner.bottom) scales[i] = Math.min(scales[i], room / widest(forms[i]));
 			});
 			placed = place();
 		}
-		return { scales, rows: placed, mark: { x: box.x + inset, y: box.y + (box.h - size) / 2, size } };
+		return { scales, rows: placed, mark: { x: box.x + mark.inset, y: box.y + (box.h - mark.size) / 2, size: mark.size } };
 	}
 
-	function above(box, rows, design, corner) {
+	function above(box, rows, forms, design, corner) {
 		const cx = box.x + box.w / 2;
 		const room = box.h - 2 * PAD_Y - ABOVE_GAP;
-		const scales = fit(rows, box.w - 2 * TEXT_PAD, room - MIN_MARK);
-		let size = Math.min(design.max, ABOVE_MAX, box.w - 2 * TEXT_PAD, room - blockHeight(rows, scales));
+		const scales = fit(rows, forms, box.w - 2 * TEXT_PAD, room - MIN_MARK);
+		const text = blockHeight(rows, forms, scales);
+		let size = Math.min(design.max, ABOVE_MAX, box.w - 2 * TEXT_PAD, room - text);
 		if (corner) size = Math.min(size, 2 * (corner.left - INDEX_GAP - cx));
 		size = Math.max(size, MIN_MARK);
-		const top = box.y + (box.h - size - ABOVE_GAP - blockHeight(rows, scales)) / 2;
-		return { scales, rows: stack(rows, scales, top + size + ABOVE_GAP, cx, 'middle'), mark: { x: cx - size / 2, y: top, size } };
+		const top = box.y + (box.h - size - ABOVE_GAP - text) / 2;
+		return { scales, rows: stack(rows, forms, scales, top + size + ABOVE_GAP, cx, 'middle'), mark: { x: cx - size / 2, y: top, size } };
 	}
 
-	// Every beside size and the above mode are measured. A plan is legible when
-	// no row drops under MIN_FONT. Its score is its worst row scale, where a mark
-	// smaller than its full size counts as the square root of its share, so text
-	// matters more than the mark.
-	function layout(box, rows, design, { index, ringInset }) {
-		const inset = ringInset ? Math.max(design.inset, ringInset + RING_CLEARANCE) : design.inset;
-		const corner = indexBox(box, index, ringInset);
-		const largest = Math.min(design.max, box.h - 2 * inset);
-		const sizes = [largest];
-		if (!design.flush) for (let size = Math.floor(largest) - 1; size >= MIN_MARK; size -= 1) sizes.push(size);
-		const plans = [
-			...sizes.map((size) => ({ key: `beside ${size}`, ...beside(box, rows, design, inset, size, corner) })),
-			{ key: 'above', ...above(box, rows, design, corner) },
-		];
-		return plans.map((plan) => ({
+	// A row tries two lines only when one line would have to shrink, and a
+	// two-word row only when it would shrink past NEAR_FULL.
+	function choices(rows, width) {
+		const options = rows.map((row) => {
+			const scale = width / widest(row.line);
+			return [row.line, ...row.wrapped.filter((form) => scale < (form.weak ? NEAR_FULL : 1))];
+		});
+		return options.reduce((combos, forms) => combos.flatMap((combo) => forms.map((form) => [...combo, form])), [[]]);
+	}
+
+	// A two-word row kept on one line counts as full size down to NEAR_FULL,
+	// since splitting it would read worse than shrinking it that little.
+	function rate(plan, rows, largest) {
+		const scale = Math.min(1, ...plan.scales);
+		const full = Math.min(1, ...plan.scales.map((s, i) => (plan.rows[i].lines.length === 1 && rows[i].wrapped.some((form) => form.weak) ? s / NEAR_FULL : s)));
+		return {
 			...plan,
-			index: corner,
-			legible: plan.scales.every((scale, i) => rows[i].size * scale >= MIN_FONT),
-			score: Math.min(...plan.scales, Math.sqrt(Math.min(1, plan.mark.size / largest))),
-		}));
+			legible: plan.scales.every((s, i) => rows[i].size * s >= MIN_FONT - 0.001),
+			scale,
+			tier: full >= 0.999 ? 2 : full >= NEAR_FULL ? 1 : 0,
+			share: Math.min(1, plan.mark.size / largest),
+			wraps: plan.rows.filter((row) => row.lines.length > 1).length,
+			rough: plan.rows.filter((row) => row.rough).length,
+		};
 	}
 
-	// Nodes of one size share a plan, so a row of equal boxes reads as one set.
-	// The plan whose worst node scores best wins, legible before illegible,
-	// earlier (larger beside marks) on a tie.
+	// Legible first, then text at full size, then the largest mark, then fewer
+	// wrapped rows, then fewer breaks away from a comma. Marks within a tenth of
+	// each other count as equal here, since a wrap costs more than a few px of mark.
+	// Once text has to shrink, a smaller mark counts as the square root of its
+	// share, so text matters more.
+	const rank = (plan) => [Number(plan.legible), plan.tier, plan.tier ? Math.floor(plan.share * 10) : Math.min(plan.scale, Math.sqrt(plan.share)), -plan.wraps, -plan.rough, plan.share, plan.scale];
+
+	function better(a, b) {
+		const [x, y] = [rank(a), rank(b)];
+		const i = x.findIndex((value, j) => value !== y[j]);
+		return i >= 0 && x[i] > y[i];
+	}
+
+	// Every beside size and the above mode are measured, each with the
+	// wrapping that ranks best for this node.
+	function layout(box, rows, design, { index, ringInset }) {
+		const corner = indexBox(box, index, ringInset);
+		const marks = markSizes(box, design, ringInset);
+		const best = (width, place) => choices(rows, width)
+			.map((forms) => rate(place(forms), rows, marks[0].size))
+			.reduce((kept, plan) => (better(plan, kept) ? plan : kept));
+		return [
+			...marks.map((mark) => {
+				const { width, room } = besideColumn(box, design, mark, corner);
+				return { key: `beside ${mark.size}`, index: corner, ...best(Math.min(width, room), (forms) => beside(box, rows, forms, design, mark, corner)) };
+			}),
+			{ key: 'above', index: corner, ...best(box.w - 2 * TEXT_PAD, (forms) => above(box, rows, forms, design, corner)) },
+		];
+	}
+
+	// Nodes of one size share a mark, so a row of equal boxes reads as one set.
+	// The mark whose nodes rank best together wins, the larger mark on a tie.
 	function shared(options) {
 		let best = null;
 		for (const { key } of options[0]) {
 			const chosen = options.map((plans) => plans.find((plan) => plan.key === key));
 			if (chosen.includes(undefined)) continue;
-			const legible = chosen.every((plan) => plan.legible);
-			const score = Math.min(...chosen.map((plan) => plan.score));
-			if (!best || legible > best.legible || (legible === best.legible && score > best.score)) best = { legible, score, chosen };
+			const together = {
+				legible: chosen.every((plan) => plan.legible),
+				tier: Math.min(...chosen.map((plan) => plan.tier)),
+				share: Math.min(...chosen.map((plan) => plan.share)),
+				scale: Math.min(...chosen.map((plan) => plan.scale)),
+				wraps: chosen.reduce((sum, plan) => sum + plan.wraps, 0),
+				rough: chosen.reduce((sum, plan) => sum + plan.rough, 0),
+				chosen,
+			};
+			if (!best || better(together, best)) best = together;
 		}
 		return best.chosen;
 	}
 
 	function remember(node, el) {
-		if (!node.saved.has(el)) node.saved.set(el, { attrs: {}, styles: {} });
+		if (!node.saved.has(el)) node.saved.set(el, { attrs: {} });
 		return node.saved.get(el);
 	}
 
@@ -204,23 +309,28 @@
 
 	function setStyles(node, el, styles) {
 		const saved = remember(node, el);
-		for (const [name, value] of Object.entries(styles)) {
-			if (!(name in saved.styles)) saved.styles[name] = el.style.getPropertyValue(name);
-			el.style.setProperty(name, value);
-		}
+		if (!('style' in saved.attrs)) saved.attrs.style = el.getAttribute('style');
+		for (const [name, value] of Object.entries(styles)) el.style.setProperty(name, value);
+	}
+
+	// The text keeps the space at the break, so it still reads as one line.
+	function setLines(node, el, lines, x, step) {
+		const saved = remember(node, el);
+		saved.children ??= [...el.childNodes];
+		const second = svg('tspan', { x: n(x), dy: n(step) });
+		second.textContent = lines[1];
+		el.replaceChildren(svg('tspan', {}), ' ', second);
+		el.firstChild.textContent = lines[0];
 	}
 
 	function restore(node) {
 		node.mark?.remove();
 		node.mark = null;
-		for (const [el, { attrs, styles }] of node.saved) {
+		for (const [el, { attrs, children }] of node.saved) {
+			if (children) el.replaceChildren(...children);
 			for (const [name, value] of Object.entries(attrs)) {
 				if (value === null) el.removeAttribute(name);
 				else el.setAttribute(name, value);
-			}
-			for (const [name, value] of Object.entries(styles)) {
-				if (value) el.style.setProperty(name, value);
-				else el.style.removeProperty(name);
 			}
 		}
 		node.saved.clear();
@@ -326,8 +436,10 @@
 
 		node.rows.forEach((row, i) => {
 			const at = plan.rows[i];
+			const size = n(row.size * plan.scales[i]);
 			setAttrs(node, row.el, { x: n(at.x), y: n(at.y), 'text-anchor': at.anchor });
-			if (plan.scales[i] < 1) setAttrs(node, row.el, { 'font-size': n(row.size * plan.scales[i]) });
+			if (size !== row.native) setAttrs(node, row.el, { 'font-size': size });
+			if (at.lines.length > 1) setLines(node, row.el, at.lines, at.x, at.step);
 			if (onKind) setStyles(node, row.el, { fill: i === 0 ? 'var(--ink)' : 'var(--ink-muted)' });
 		});
 		if (node.index) {
