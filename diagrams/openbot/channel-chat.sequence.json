@@ -1,0 +1,464 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "OpenBot: what happens after a person posts in a channel",
+    "subtitle": "OpenBot stores the post, picks the members who answer (with a model call only when nothing else decides), runs each member in its own thread with a bounded context packet, and keeps older history in a background summary.",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/nightly-labs/openbot",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "690d1fe1b60cd9fec3f020ea258c2caa273038f9"
+    }
+  },
+  "participants": [
+    {
+      "id": "person",
+      "type": "external",
+      "label": "Person",
+      "sublabel": "posts a message",
+      "explanation": "Any server member who can see the channel. The desktop app sends the post as a channel command over IPC, and a joined team member sends the same command through the Team API.",
+      "sources": [
+        {
+          "path": "src/main/ipc/agent-handlers.ts",
+          "line": 801,
+          "end_line": 813,
+          "label": "channelCommand IPC"
+        },
+        {
+          "path": "src/main/team-api/route-channels.ts",
+          "line": 136,
+          "end_line": 141,
+          "label": "Team API send"
+        }
+      ]
+    },
+    {
+      "id": "service",
+      "type": "backend",
+      "label": "Channel logic",
+      "sublabel": "ChannelService",
+      "explanation": "The coordinator for every channel. It saves the post, decides who owns the request, and hands each owner an assignment. Commands for one channel run one at a time.",
+      "sources": [
+        {
+          "path": "src/backend/channel-service.ts",
+          "line": 776,
+          "end_line": 996,
+          "label": "send command"
+        },
+        {
+          "path": "src/backend/channel-service.ts",
+          "line": 1341,
+          "end_line": 1371,
+          "label": "@mention address"
+        },
+        {
+          "path": "src/backend/channel-service.ts",
+          "line": 1434,
+          "end_line": 1456,
+          "label": "pump and one-member case"
+        }
+      ]
+    },
+    {
+      "id": "router",
+      "type": "cloud",
+      "label": "Routing call",
+      "sublabel": "lead's model",
+      "explanation": "A one-off text call on the lead agent's provider and model, with no work tools. It reads the channel purpose, member profiles, the summary and the last few messages, and returns which members answer. It runs only when nothing simpler has picked an owner.",
+      "sources": [
+        {
+          "path": "src/backend/channel-service.ts",
+          "line": 1457,
+          "end_line": 1557,
+          "label": "routing prompt and call"
+        },
+        {
+          "path": "src/backend/channel-service.ts",
+          "line": 1569,
+          "end_line": 1603,
+          "label": "lead fallback"
+        },
+        {
+          "path": "src/backend/agent-service.ts",
+          "line": 1724,
+          "end_line": 1776,
+          "label": "text call without tools"
+        }
+      ]
+    },
+    {
+      "id": "store",
+      "type": "database",
+      "label": "ChannelStore",
+      "sublabel": "SQLite record",
+      "explanation": "The SQLite record of the channel: messages, tasks, assignments, the summary and each member's delivery cursor. Every change is an event in the orchestration log, and each new message gets the next sequence number of its channel.",
+      "sources": [
+        {
+          "path": "src/backend/channel-store.ts",
+          "line": 706,
+          "end_line": 751,
+          "label": "commit as event"
+        },
+        {
+          "path": "src/backend/channel-store.ts",
+          "line": 878,
+          "end_line": 936,
+          "label": "per-channel sequence"
+        },
+        {
+          "path": "src/backend/channel-store.ts",
+          "line": 1161,
+          "end_line": 1243,
+          "label": "cursor and summary"
+        }
+      ]
+    },
+    {
+      "id": "summarizer",
+      "type": "cloud",
+      "label": "Summary call",
+      "sublabel": "background model",
+      "explanation": "A background text call that folds older messages into one rolling summary. It uses the lead's provider, on a cheaper default model when one exists, and falls back to another member's model.",
+      "sources": [
+        {
+          "path": "src/backend/channel-history.ts",
+          "line": 397,
+          "end_line": 465,
+          "label": "summarize loop"
+        },
+        {
+          "path": "src/backend/channel-history.ts",
+          "line": 486,
+          "end_line": 495,
+          "label": "3/4 budget"
+        },
+        {
+          "path": "src/backend/channel-service.ts",
+          "line": 2682,
+          "end_line": 2713,
+          "label": "summarizeAhead trigger"
+        }
+      ]
+    },
+    {
+      "id": "history",
+      "type": "backend",
+      "label": "Turn context",
+      "sublabel": "ChannelHistory",
+      "explanation": "Builds the text a member reads at the start of a turn: the assignment, channel facts, memories, the summary, the messages the request points to, and the newest messages that fit. ChannelService.prepare calls it for each delivery.",
+      "sources": [
+        {
+          "path": "src/backend/channel-history.ts",
+          "line": 497,
+          "end_line": 566,
+          "label": "prepare and sibling hold"
+        },
+        {
+          "path": "src/backend/channel-history.ts",
+          "line": 654,
+          "end_line": 775,
+          "label": "packet and delta"
+        },
+        {
+          "path": "src/backend/channel-service.ts",
+          "line": 2465,
+          "end_line": 2512,
+          "label": "ChannelService.prepare"
+        }
+      ]
+    },
+    {
+      "id": "mailbox",
+      "type": "messagebus",
+      "label": "Mailbox",
+      "sublabel": "per-channel lane",
+      "explanation": "Each assignment becomes a mailbox delivery in the agent's lane for this channel. The drain scheduler starts it, so a channel turn runs beside the agent's own chat.",
+      "sources": [
+        {
+          "path": "src/backend/channel-service.ts",
+          "line": 1800,
+          "end_line": 1968,
+          "label": "enqueue assignment"
+        },
+        {
+          "path": "src/backend/channel-service.ts",
+          "line": 1191,
+          "end_line": 1222,
+          "label": "wait rules"
+        },
+        {
+          "path": "src/backend/agent/drain-scheduler.ts",
+          "line": 955,
+          "end_line": 997,
+          "label": "drain calls prepare"
+        }
+      ]
+    },
+    {
+      "id": "agentA",
+      "type": "backend",
+      "label": "Member A",
+      "sublabel": "owner thread",
+      "explanation": "The first member the routing picked. It works in a separate execution thread for this channel, so its normal chat is untouched. Its visible answer, or the text it posts with channel_result, is copied into the shared chat.",
+      "sources": [
+        {
+          "path": "src/backend/channel-store.ts",
+          "line": 946,
+          "end_line": 988,
+          "label": "execution thread"
+        },
+        {
+          "path": "src/backend/channel-service.ts",
+          "line": 2758,
+          "end_line": 2933,
+          "label": "capture reply rows"
+        },
+        {
+          "path": "src/backend/channel-service.ts",
+          "line": 3470,
+          "end_line": 3541,
+          "label": "channel_result"
+        }
+      ]
+    },
+    {
+      "id": "agentB",
+      "type": "backend",
+      "label": "Member B",
+      "sublabel": "sibling thread",
+      "explanation": "Another selected member with its own root task for the same post. Its packet names A as a peer that answers too, and tells it to give its own view instead of waiting for A.",
+      "sources": [
+        {
+          "path": "src/backend/channel-service.ts",
+          "line": 1380,
+          "end_line": 1389,
+          "label": "peers"
+        },
+        {
+          "path": "src/backend/channel-service.ts",
+          "line": 1720,
+          "end_line": 1752,
+          "label": "sibling tasks"
+        },
+        {
+          "path": "src/backend/channel-history.ts",
+          "line": 755,
+          "end_line": 759,
+          "label": "peer line"
+        }
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "from": 151,
+      "to": 321,
+      "label": "1. Post"
+    },
+    {
+      "from": 341,
+      "to": 591,
+      "label": "2. Who answers"
+    },
+    {
+      "from": 611,
+      "to": 1017,
+      "label": "3. Dispatch and packet"
+    },
+    {
+      "from": 1037,
+      "to": 1283,
+      "label": "4. Replies in order"
+    },
+    {
+      "from": 1303,
+      "to": 1473,
+      "label": "5. Keep context"
+    }
+  ],
+  "messages": [
+    {
+      "id": "post",
+      "from": "person",
+      "to": "service",
+      "y": 175,
+      "label": "send: text, optional @mentions",
+      "variant": "emphasis",
+      "note": "One command at a time per channel."
+    },
+    {
+      "id": "store-post",
+      "from": "service",
+      "to": "store",
+      "y": 255,
+      "label": "save message + root task",
+      "variant": "default",
+      "note": "An @mention or follow-up sets the owner now."
+    },
+    {
+      "id": "route",
+      "from": "service",
+      "to": "router",
+      "y": 365,
+      "label": "no owner yet: route it",
+      "variant": "default",
+      "note": "Reads summary and last 5 messages."
+    },
+    {
+      "id": "route-answer",
+      "from": "router",
+      "to": "service",
+      "y": 445,
+      "label": "agentIds, taskId or idle",
+      "variant": "return",
+      "note": "Bad or slow answer: the lead takes it."
+    },
+    {
+      "id": "assign-notes",
+      "from": "service",
+      "to": "store",
+      "y": 525,
+      "label": "owner + sibling tasks",
+      "variant": "default",
+      "note": "Posted as the lead, so a person can fix it."
+    },
+    {
+      "id": "enqueue",
+      "from": "service",
+      "to": "mailbox",
+      "y": 635,
+      "label": "queue A, then B",
+      "variant": "emphasis",
+      "note": "Person's work first; 2 at once per channel."
+    },
+    {
+      "id": "prepare",
+      "from": "mailbox",
+      "to": "history",
+      "y": 715,
+      "label": "start A: prepare packet",
+      "variant": "default"
+    },
+    {
+      "id": "read",
+      "from": "history",
+      "to": "store",
+      "y": 753,
+      "label": "read summary, messages, memories",
+      "variant": "default"
+    },
+    {
+      "id": "packet",
+      "from": "history",
+      "to": "mailbox",
+      "y": 791,
+      "label": "packet for A",
+      "variant": "return",
+      "note": "B's reply stays out until A answers."
+    },
+    {
+      "id": "turn",
+      "from": "mailbox",
+      "to": "agentA",
+      "y": 871,
+      "label": "turn in A's channel thread",
+      "variant": "emphasis",
+      "note": "Beside A's own chat. B starts the same way."
+    },
+    {
+      "id": "cursor",
+      "from": "service",
+      "to": "store",
+      "y": 951,
+      "label": "turn started: save A's cursor",
+      "variant": "default",
+      "note": "Next turn gets only newer messages."
+    },
+    {
+      "id": "reply-a",
+      "from": "agentA",
+      "to": "service",
+      "y": 1061,
+      "label": "answer or channel_result",
+      "variant": "default",
+      "note": "Copied to the chat. Packets skip thinking."
+    },
+    {
+      "id": "append-a",
+      "from": "service",
+      "to": "store",
+      "y": 1141,
+      "label": "append A's reply",
+      "variant": "emphasis",
+      "note": "Next sequence: shown in stored order."
+    },
+    {
+      "id": "reply-b",
+      "from": "agentB",
+      "to": "service",
+      "y": 1221,
+      "label": "B's answer",
+      "variant": "default"
+    },
+    {
+      "id": "append-b",
+      "from": "service",
+      "to": "store",
+      "y": 1259,
+      "label": "append B's reply",
+      "variant": "emphasis"
+    },
+    {
+      "id": "summarize",
+      "from": "service",
+      "to": "summarizer",
+      "y": 1327,
+      "label": "summarize ahead",
+      "variant": "dashed",
+      "note": "After each packet and turn; never awaited."
+    },
+    {
+      "id": "save-summary",
+      "from": "summarizer",
+      "to": "store",
+      "y": 1407,
+      "label": "save summary vN",
+      "variant": "dashed",
+      "note": "When recent text passes 3/4 of its share."
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Who answers, without a model",
+      "items": [
+        "A chosen recipient, opening @mentions, @everyone or typed @Names go straight to those members.",
+        "A reply to a task continues that task; a reply to a member's message that has no task goes to that member.",
+        "A follow-up such as \"continue\", \"also\" or \"actually\" goes back to the sole open task or to the stopped work.",
+        "A channel with one available member gives it everything. Otherwise the lead's routing call decides, and a channel with no lead pauses the request with channelLeadRequired."
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "How a member sees the others",
+      "items": [
+        "The packet holds at most 120,000 characters; the transcript part is a quarter of that, newest messages first.",
+        "Replies of sibling members to the same post are left out until this member has written its own answer, so each gives an independent view.",
+        "A later turn on the same provider session gets a delta: only newer messages, without its own replies.",
+        "channel_history reads older messages in pages of about 24,000 characters."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "How the channel keeps context",
+      "items": [
+        "The summary keeps the newest half of the transcript share as raw messages and folds the rest, with a version and a through-sequence.",
+        "Editing the text of a stored message resets any summary or cursor that already covered it.",
+        "When the provider compacts a session, its cursor resets, so the next packet is complete again."
+      ]
+    }
+  ]
+}

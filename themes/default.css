@@ -1,0 +1,90 @@
+[data-preset="classic"][data-theme="dark"] {
+	color-scheme: dark;
+	--bg: #07161d;
+	--grid: #12303b;
+	--canvas-dot: rgba(159, 179, 181, 0.16);
+	--text: #f4efe2;
+	--text-muted: #a3b8ba;
+	--text-dim: #5f7d82;
+	--text-faint: #8fa5a8;
+
+	--panel: rgba(12, 36, 46, 0.55);
+	--panel-border: #17343f;
+	--lane-fill: rgba(12, 36, 46, 0.28);
+	--lane-stroke: #2a4c57;
+
+	--arrow: #a3b8ba;
+	--arrow-emphasis: #5fd3bc;
+	--arrow-security: #ff8a7a;
+	--arrow-dashed: #b7a6f6;
+	--edge-label: #a3b8ba;
+
+	--mask: #0c2530;
+
+	--frontend-fill: rgba(56, 152, 214, 0.22);
+	--frontend-stroke: #6cc4ff;
+	--backend-fill: rgba(47, 168, 143, 0.22);
+	--backend-stroke: #5fd3bc;
+	--database-fill: rgba(140, 115, 230, 0.24);
+	--database-stroke: #b7a6f6;
+	--cloud-fill: rgba(214, 160, 50, 0.2);
+	--cloud-stroke: #f2b84b;
+	--security-fill: rgba(224, 92, 80, 0.22);
+	--security-stroke: #ff8a7a;
+	--messagebus-fill: rgba(232, 130, 60, 0.22);
+	--messagebus-stroke: #ffa366;
+	--external-fill: rgba(120, 146, 150, 0.2);
+	--external-stroke: #a3b8ba;
+
+	--toolbar-bg: rgba(12, 37, 48, 0.85);
+	--toolbar-border: #2a4c57;
+	--toolbar-text: #e6e1d3;
+	--toolbar-hover: rgba(12, 37, 48, 0.96);
+	--toolbar-menu-bg: #0c2530;
+}
+
+[data-preset="classic"][data-theme="light"] {
+	color-scheme: light;
+	--bg: #f5f0e3;
+	--grid: #e8dfca;
+	--canvas-dot: #dfd5bd;
+	--text: #16262e;
+	--text-muted: #4d626a;
+	--text-dim: #74878c;
+	--text-faint: #5d7178;
+
+	--panel: #fffdf7;
+	--panel-border: #ded4bc;
+	--lane-fill: rgba(255, 253, 247, 0.6);
+	--lane-stroke: #cfc4a8;
+
+	--arrow: #5d7178;
+	--arrow-emphasis: #0d7a63;
+	--arrow-security: #b93a4c;
+	--arrow-dashed: #6a4bc4;
+	--edge-label: #4d626a;
+
+	--mask: #fffdf7;
+
+	--frontend-fill: rgba(40, 140, 200, 0.14);
+	--frontend-stroke: #0b6fa4;
+	--reader-accent: #0b6590;
+	--backend-fill: rgba(30, 160, 130, 0.15);
+	--backend-stroke: #0d7a63;
+	--database-fill: rgba(130, 100, 220, 0.15);
+	--database-stroke: #6a4bc4;
+	--cloud-fill: rgba(210, 150, 30, 0.17);
+	--cloud-stroke: #9a5f08;
+	--security-fill: rgba(215, 80, 95, 0.13);
+	--security-stroke: #b93a4c;
+	--messagebus-fill: rgba(225, 120, 40, 0.15);
+	--messagebus-stroke: #b5500c;
+	--external-fill: rgba(110, 130, 136, 0.15);
+	--external-stroke: #5d7178;
+
+	--toolbar-bg: rgba(255, 253, 247, 0.92);
+	--toolbar-border: #cfc4a8;
+	--toolbar-text: #2c3f47;
+	--toolbar-hover: #fffdf7;
+	--toolbar-menu-bg: #fffdf7;
+}

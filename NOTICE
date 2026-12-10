@@ -1,0 +1,16 @@
+Botcarta
+Copyright 2026 the Botcarta contributors
+
+The scripts in this repository are licensed under the Apache License,
+Version 2.0 (LICENSE). The diagrams in diagrams/ are licensed under
+Creative Commons Attribution 4.0 International (diagrams/LICENSE).
+
+Botcarta is an independent project. It is not affiliated with or endorsed
+by the makers of the products that its diagrams describe. Product names
+belong to their owners.
+
+The build downloads Archify (https://github.com/tt-a1i/archify) and embeds
+its viewer in each built page. Archify is licensed under the Apache License,
+Version 2.0, with parts under the MIT License. The build copies Archify's
+LICENSE, LICENSE-MIT, NOTICE, and THIRD_PARTY_NOTICES.md to
+dist/licenses/archify/.
