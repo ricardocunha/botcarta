@@ -21,6 +21,7 @@ This file records what was planned, what was built, and where the build left the
 
 ## Decisions and their evidence
 
+- **The project is named Botcarta.** The folder's first name, Botify, belongs to an existing SEO company. The owner confirmed Botcarta on 2026-12-10.
 - **Archify is the renderer, pinned to one commit, not forked.** It gives layout, edges, citations, click-to-read, and export. The build fetches it by commit with a shallow, sparse clone, which takes about 40 MB.
 - **Nodes are redrawn in the page, after Archify renders.** The owner rejected recolored Archify boxes and asked for boxes drawn as OpenBot icons. Archify's export clones the live diagram, so what the page draws is also what it exports. Measured: the smoke check finds one icon per node in every exported SVG.
 - **Four node designs ship, and Avatars is the default.** The owner compared four prototypes and chose this.
@@ -55,7 +56,6 @@ This file records what was planned, what was built, and where the build left the
 
 ## Decisions for the owner
 
-- **The name.** Botify is an existing SEO company. `botcarta` is a working name that the owner has not confirmed.
 - **The first public deploy.** It needs a remote and the owner's approval.
 - **How close the icons sit to OpenBot's mark.** The icons are original drawings in OpenBot's style. The owner decides whether that is the right distance.
 - **Grok Bot's look.** Its pages use the same palette as OpenBot's today.
