@@ -42,6 +42,13 @@ This file records what was planned, what was built, and where the build left the
 ## Not proven
 
 - The Pages workflow has never run. Nothing here has been deployed.
+- Node labels use the reader's system font, and the layout measures that font. The browser check passes on macOS with the system font, with Arial, and with Verdana. It has never run on Linux, where the workflow's runner has other fonts. With Verdana, which is wider, the smallest avatar on the OpenBot runtime page shrinks from 46 px to 35 px, and the smallest node text on the Grok Bot routine page from 8 px to 7.1 px.
+- Node text can be as small as 7 px. Archify's own reading minimum is 7.5 px, and Archify itself draws 7 px sublabels in sequence diagrams.
+- A workflow node is at least 160 px wide when Archify accepts that layout. The Grok Bot routine diagram is at Archify's limit: at 168 px its edges cross, and a longer sublabel on one node makes the build step down to 152 px, where the smallest avatar is 35 px, not 38 px.
+- The 7 px text floor is in diagram units, not screen pixels. Archify's page draws a diagram smaller to fit the screen. The build declares a floor of 8 px for labels and sublabels on each page where Archify declared none. Archify keeps to a floor only while the window is wide enough, and it leaves its fine print out, such as the step number on a lifecycle state. Measured smallest node text on screen: 7.1 px at 1440 by 900, where it was 5.7 px without the floor, then 5.8 px at 1280 by 720 and 5.3 px at 1024 by 768. The last two are on the Grok Bot channels page, which declares Archify's own floor of 7.5 px. No check covers this.
+- Wider workflow nodes make a wider diagram, so the page draws it smaller on a screen under 1920 px wide. At 1440 by 900 the Grok Bot routine page draws at 1.10 scale, where it drew at 1.30, and its smallest text is 8.8 px, where it was 9.1 px. The OpenBot workflow run page draws at 1.15, where it drew at 1.27, and its smallest text is 8.1 px, where it was 8.9 px. At 1024 by 768 the smallest text on those two pages is 6.1 px and 5.6 px, where it was 6.3 px and 6.1 px.
+- No check covers the size of an icon. The browser check fails when nodes of one height disagree on where the icon sits. It passes a page where every icon is small. A size check needs the same font on every computer, which is the font decision below.
+- Archify's guide, opened with `?`, still calls the `S` key "Style". Here the key steps through the node designs.
 - Exported SVG files name a system font for node labels, so their text can look different on another computer. PNG exports do not have this problem.
 - One node, "Phone and browser clients", states a fact that it does not cite, because Archify allows three sources for each node.
 - Grok Bot is closed source. Its diagrams are only as correct as xAI's public pages.
@@ -52,3 +59,5 @@ This file records what was planned, what was built, and where the build left the
 - **The first public deploy.** It needs a remote and the owner's approval.
 - **How close the icons sit to OpenBot's mark.** The icons are original drawings in OpenBot's style. The owner decides whether that is the right distance.
 - **Grok Bot's look.** Its pages use the same palette as OpenBot's today.
+- **A font for node labels.** Shipping one font in every page, such as Inter, would make each diagram look the same on every computer. A throwaway prototype with Inter passed the browser check and added 65 KB to each page. It changes the look on macOS a little.
+- **Chrome at build time.** The build starts Chrome to make the index previews, so a computer without Chrome cannot build. Dropping the previews would remove that need.

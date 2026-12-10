@@ -89,6 +89,12 @@ Open `dist/index.html` and then your diagram. Look at it in dark and in light, a
 
 `npm run smoke` fails when a label does not fit its node in one of the node designs. Shorten the label or the sublabel, or give the node more room.
 
+In a workflow diagram, the build makes every node at least 160 px wide, so that the icon fits beside the label. Archify rejects a layout whose edges cross or whose canvas is too wide to read. When it rejects this one, the build tries narrower nodes and prints the width it used and Archify's reason. The icons are then smaller, and some text may be too. To get the width back, shorten a label or a sublabel, or remove a column.
+
+You can set `width` on a node yourself, and the build leaves that node alone. A wide node takes room from the others: when Archify rejects the layout because of it, the build narrows every other node. When Archify rejects the diagram as you wrote it, the build fails with Archify's message.
+
+`npm run smoke` fails when some nodes of one height, under 100 px tall, carry the icon beside the label and others carry it above. The nodes it names are too narrow for their text. Shorten their text first. A larger `width` also works when Archify accepts it.
+
 ## 6. Link diagrams to each other
 
 To let a reader open another diagram from a node, set the node's `href` to that diagram's page name:

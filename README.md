@@ -50,12 +50,16 @@ A reader picks how nodes are drawn from the **Nodes** menu on each page, or pres
 
 | Design | What a node looks like |
 |---|---|
-| Avatars | A silhouette for each node type, with two eyes, beside the label. This is the default. |
+| Avatars | A silhouette for each node type, with two eyes, next to the label. This is the default. |
 | Icons | A square color tile with two eyes, as tall as the node. |
 | Tiles | The whole node in the color of its type, with two eyes. |
 | Cards | A small color tile with two eyes inside a plain card. |
 
 The eyes show a node's state. A success looks happy, a failure has crossed eyes, a waiting state looks sleepy, and a stopped state has its eyes closed.
+
+The icon sits beside the label in a wide node. In a narrow or tall node, such as a participant in a sequence diagram, it sits above the label.
+
+Node labels use the reader's system font, so a line can break in a different place on another computer.
 
 To open a page in one design, add `?nodes=avatar`, `?nodes=icon`, `?nodes=tile`, or `?nodes=card` to its address.
 
