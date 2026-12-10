@@ -15,6 +15,7 @@ const { values: opt } = parseArgs({
 
 const DESIGNS = ['avatar', 'icon', 'tile', 'card'];
 const DEFAULT_DESIGN = 'avatar';
+const MAX_PREVIEW_BYTES = 300_000;
 
 const palette = parseTheme(readFileSync(opt.theme, 'utf8'));
 const chrome = await launchChrome().catch((error) => {
@@ -157,7 +158,15 @@ async function checkIndex(diagrams) {
 	const links = await evaluate(`[...document.querySelectorAll('a.card')].map((card) => card.getAttribute('href'))`);
 	assert.deepEqual(links.toSorted(), diagrams.toSorted(), 'index.html does not link every diagram exactly once');
 	const images = await evaluate(`[...document.querySelectorAll('.card source, .card img')].map((image) => image.getAttribute('srcset') ?? image.getAttribute('src'))`);
-	for (const image of images) assert.ok(existsSync(join(opt.out, image)), `index.html shows a missing preview: ${image}`);
+	for (const image of images) {
+		assert.ok(existsSync(join(opt.out, image)), `index.html shows a missing preview: ${image}`);
+		const preview = readFileSync(join(opt.out, image), 'utf8');
+		const nodes = preview.match(/<g [^>]*data-node-id=/g)?.length ?? 0;
+		const marks = preview.match(/<g [^>]*data-node-mark=/g)?.length ?? 0;
+		assert.ok(nodes > 0 && marks === nodes, `${image} shows ${marks} marks for ${nodes} nodes`);
+		const bytes = Buffer.byteLength(preview);
+		assert.ok(bytes < MAX_PREVIEW_BYTES, `${image} is ${bytes} bytes, over ${MAX_PREVIEW_BYTES}`);
+	}
 	const remote = await evaluate(`performance.getEntriesByType('resource').map((entry) => entry.name).filter((name) => !name.startsWith('file:'))`);
 	assert.deepEqual(remote, [], 'index.html loads from another site');
 }

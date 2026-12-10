@@ -3,6 +3,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, 
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { ChromeMissingError, launchChrome } from './browser.mjs';
 import { ensureArchify, ensureCitedFiles } from './pinned.mjs';
 import { themeFailures } from './contrast.mjs';
 import { renderIndex } from './index-page.mjs';
@@ -17,6 +18,7 @@ const PRIMARY_NODES = {
 const PRESET = 'classic';
 const MAX_PAGE_BYTES = 1_500_000;
 const ARCHIFY_LICENSE_FILES = ['LICENSE', 'LICENSE-MIT', 'NOTICE', 'THIRD_PARTY_NOTICES.md'];
+const FONT_FACES = /@font-face\s*\{[^}]*\}\s*/g;
 
 const root = resolve(import.meta.dirname, '..');
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
@@ -51,7 +53,18 @@ function isCited(node, meta) {
 	return Boolean(meta.repository && node.sources?.length) || /https:\/\/\S+/.test(node.explanation ?? '');
 }
 
-async function buildDiagram({ archify, svg, pageHead, tmp, bot, file }) {
+// The page's own export carries the nodes as the viewer draws them. The
+// embedded fonts are dropped: an index thumbnail does not need them.
+async function writePreviews(chrome, page, stem) {
+	await chrome.open(page);
+	await chrome.evaluate(`(async () => { await document.fonts.ready; await Archify.layoutStability.whenStable(); })()`);
+	for (const theme of ['dark', 'light']) {
+		const svg = (await chrome.download(`void Archify.exportMenu.run('svg-${theme}')`)).toString('utf8');
+		writeFileSync(join(opt.out, `${stem}-${theme}.svg`), svg.replace(FONT_FACES, ''));
+	}
+}
+
+async function buildDiagram({ archify, chrome, pageHead, tmp, bot, file }) {
 	const name = `${bot.id}/${file}`;
 	const [slug, type] = file.split('.');
 	const nodesKey = PRIMARY_NODES[type];
@@ -83,7 +96,7 @@ async function buildDiagram({ archify, svg, pageHead, tmp, bot, file }) {
 	const bytes = statSync(page).size;
 	if (bytes > MAX_PAGE_BYTES) throw new BuildError(`${name}: the page is ${bytes} bytes, over the ${MAX_PAGE_BYTES} byte cap`);
 
-	await svg.exportSvgArtifacts({ type, input, html, output: join(opt.out, stem), theme: 'both', preset: PRESET, styles: svg.styles });
+	await writePreviews(chrome, page, stem);
 
 	return {
 		stem,
@@ -101,17 +114,20 @@ async function build() {
 	if (failures.length) throw new BuildError(`${opt.theme} fails the contrast check:\n${failures.join('\n')}`);
 
 	const archify = ensureArchify();
+	const chrome = await launchChrome();
+	try {
+		await buildGallery({ archify, chrome, themeCss });
+	} finally {
+		await chrome.close();
+	}
+}
+
+async function buildGallery({ archify, chrome, themeCss }) {
 	rmSync(opt.out, { recursive: true, force: true });
 	mkdirSync(join(opt.out, 'licenses/archify'), { recursive: true });
 	for (const file of ARCHIFY_LICENSE_FILES) cpSync(join(archify, file), join(opt.out, 'licenses/archify', file));
 
 	const tmp = mkdtempSync(join(tmpdir(), 'gallery-build-'));
-	const themedTemplate = join(tmp, 'template.html');
-	writeFileSync(themedTemplate, `${readFileSync(join(archify, 'assets/template.html'), 'utf8')}<style>${themeCss}</style>`);
-	const { exportSvgArtifacts } = await import(join(archify, 'renderers/shared/svg-export.mjs'));
-	const { loadViewerStyles } = await import(join(archify, 'renderers/shared/svg-bake.mjs'));
-	const svg = { exportSvgArtifacts, styles: loadViewerStyles(themedTemplate) };
-
 	const viewer = (file) => readFileSync(join(root, 'viewer', file), 'utf8');
 	const pageHead = `<style>${themeCss}</style><style>${viewer('node-designs.css')}</style><script>${viewer('node-designs.js')}</script>`;
 
@@ -122,7 +138,7 @@ async function build() {
 		const files = readdirSync(join(opt.diagrams, bot.id)).filter((file) => /^[a-z0-9-]+\.[a-z]+\.json$/.test(file));
 		const diagrams = [];
 		files.sort((a, b) => typeRank(a) - typeRank(b) || a.localeCompare(b));
-		for (const file of files) diagrams.push(await buildDiagram({ archify, svg, pageHead, tmp, bot, file }));
+		for (const file of files) diagrams.push(await buildDiagram({ archify, chrome, pageHead, tmp, bot, file }));
 		bots.push({ ...bot, diagrams });
 	}
 	bots.sort((a, b) => isTraced(b) - isTraced(a) || a.name.localeCompare(b.name));
@@ -136,7 +152,7 @@ async function build() {
 try {
 	await build();
 } catch (error) {
-	if (!(error instanceof BuildError)) throw error;
+	if (!(error instanceof BuildError || error instanceof ChromeMissingError)) throw error;
 	console.error(error.message);
 	process.exit(1);
 }

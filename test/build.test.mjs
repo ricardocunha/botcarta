@@ -31,7 +31,9 @@ test('builds a themed page and lists it in the index', () => {
 	assert.ok(index.includes(example.meta.title));
 	assert.ok(index.includes('Demo Bot'));
 	assert.ok(readFileSync(join(dist, 'demo-tool-call.html'), 'utf8').includes(defaultTheme));
-	assert.match(readFileSync(join(dist, 'demo-tool-call-dark.svg'), 'utf8'), /class="archify-bake-background"[^>]*fill="#141414"/);
+	const preview = readFileSync(join(dist, 'demo-tool-call-dark.svg'), 'utf8');
+	assert.match(preview, /<\/style><rect [^>]*fill="#141414"\/>/);
+	assert.equal(preview.match(/<g [^>]*data-node-mark=/g)?.length, example.nodes.length);
 });
 
 test('rejects a node that cites no source', () => {
