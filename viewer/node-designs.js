@@ -11,7 +11,7 @@
 	// flush: the mark first fills the body's height, then steps down to tiles
 	// set in evenly by at least this many px.
 	const DESIGNS = {
-		avatar: { label: 'Avatars', body: 'plate', mark: 'avatar', eyes: 'dot', corner: 12, inset: 5, max: 44, gap: 9 },
+		avatar: { label: 'Avatars', body: 'plate', mark: 'avatar', eyes: 'dot', corner: 12, inset: 5, max: 50, gap: 9 },
 		icon: { label: 'Icons', body: 'plate', mark: 'tile', eyes: 'scribble', corner: 'tile', inset: 0, max: Infinity, gap: 9, flush: 5 },
 		tile: { label: 'Tiles', body: 'kind', mark: 'face', eyes: 'scribble', corner: 'tile', inset: 3, max: 52, gap: 2 },
 		card: { label: 'Cards', body: 'plate', mark: 'tile', eyes: 'scribble', corner: 12, inset: 8, max: 40, gap: 8 },
@@ -40,7 +40,7 @@
 	const PAD_Y = 3;
 	const ROW_GAP = 2;
 	const ABOVE_GAP = 3;
-	const ABOVE_MAX = 44;
+	const ABOVE_MAX = 50;
 	const MIN_MARK = 16;
 	const MIN_FONT = 7;
 	// A two-word row shrinks this far before it splits into one word per line.
