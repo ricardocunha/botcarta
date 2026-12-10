@@ -44,6 +44,9 @@ function readBot(id) {
 	return { id, ...JSON.parse(readFileSync(file, 'utf8')) };
 }
 
+const typeRank = (file) => Object.keys(PRIMARY_NODES).indexOf(file.split('.')[1]);
+const isTraced = (bot) => Number(bot.diagrams.some((diagram) => diagram.repository));
+
 function isCited(node, meta) {
 	return Boolean(meta.repository && node.sources?.length) || /https:\/\/\S+/.test(node.explanation ?? '');
 }
@@ -115,9 +118,11 @@ async function build() {
 		const bot = readBot(entry.name);
 		const files = readdirSync(join(opt.diagrams, bot.id)).filter((file) => /^[a-z0-9-]+\.[a-z]+\.json$/.test(file));
 		const diagrams = [];
-		for (const file of files.sort()) diagrams.push(await buildDiagram({ archify, svg, themeCss, tmp, bot, file }));
+		files.sort((a, b) => typeRank(a) - typeRank(b) || a.localeCompare(b));
+		for (const file of files) diagrams.push(await buildDiagram({ archify, svg, themeCss, tmp, bot, file }));
 		bots.push({ ...bot, diagrams });
 	}
+	bots.sort((a, b) => isTraced(b) - isTraced(a) || a.name.localeCompare(b.name));
 	rmSync(tmp, { recursive: true, force: true });
 
 	writeFileSync(join(opt.out, 'index.html'), renderIndex({ ...pkg.gallery, themeCss, bots }));
