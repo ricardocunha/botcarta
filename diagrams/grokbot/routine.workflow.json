@@ -1,0 +1,300 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Grok Bot: how a routine runs",
+    "subtitle": "How a saved routine goes from its trigger to a result in the Bot's chat, drawn from xAI's public pages as retrieved on 2026-12-10.",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "legend": {
+      "entries": {
+        "frontend": {
+          "label": "You, in the chat"
+        },
+        "messagebus": {
+          "label": "Trigger"
+        },
+        "backend": {
+          "label": "Bot work"
+        },
+        "security": {
+          "label": "Check before acting"
+        },
+        "external": {
+          "label": "Run stops"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "you",
+      "label": "You"
+    },
+    {
+      "id": "schedule",
+      "label": "Schedule trigger"
+    },
+    {
+      "id": "event",
+      "label": "Event trigger"
+    },
+    {
+      "id": "bot",
+      "label": "Bot, in the cloud"
+    },
+    {
+      "id": "stops",
+      "label": "Stops",
+      "variant": "exception"
+    }
+  ],
+  "phases": [
+    {
+      "id": "setup",
+      "label": "Set up",
+      "fromCol": 0,
+      "toCol": 0
+    },
+    {
+      "id": "trigger",
+      "label": "Trigger",
+      "fromCol": 1,
+      "toCol": 2
+    },
+    {
+      "id": "runphase",
+      "label": "Run",
+      "fromCol": 3,
+      "toCol": 4,
+      "variant": "emphasis"
+    },
+    {
+      "id": "resultphase",
+      "label": "Result",
+      "fromCol": 5,
+      "toCol": 5
+    }
+  ],
+  "mainPath": [
+    "define",
+    "schedule",
+    "run",
+    "review",
+    "result"
+  ],
+  "nodes": [
+    {
+      "id": "define",
+      "lane": "you",
+      "col": 0,
+      "type": "frontend",
+      "label": "Ask the owning Bot",
+      "sublabel": "say what starts it",
+      "explanation": "You set up a routine by asking the Bot that should own the job, in plain words. xAI suggests confirming the owner, the schedule and time zone, the inputs, the expected result, the approval boundary, and what to do if a source is missing. Source: https://docs.x.ai/grok-bot/skills-routines-and-automations"
+    },
+    {
+      "id": "test",
+      "lane": "you",
+      "col": 1,
+      "type": "frontend",
+      "label": "Test",
+      "sublabel": "real work, now",
+      "explanation": "Where a routine offers Test, pressing it starts a run right away instead of waiting for the trigger. xAI warns that a test does real work, so use safe inputs, and its result lands in the Bot's chat. Source: https://docs.x.ai/grok-bot/skills-routines-and-automations"
+    },
+    {
+      "id": "schedule",
+      "lane": "schedule",
+      "col": 1,
+      "type": "messagebus",
+      "label": "Schedule",
+      "sublabel": "a set time comes",
+      "explanation": "A schedule trigger starts a run when the set time arrives, and it has no filter. You do not pick the trigger from a list, because the Bot chooses it from your description. Source: https://docs.x.ai/grok-bot/routine-triggers"
+    },
+    {
+      "id": "event",
+      "lane": "event",
+      "col": 1,
+      "type": "messagebus",
+      "label": "App event",
+      "sublabel": "Slack, GitHub, Gmail, webhook",
+      "explanation": "An event trigger reacts to something new in a connected app, such as Slack, GitHub, Teams, Linear, Gmail, mail to the Bot's address, or a webhook call. For an app with no trigger of its own, the Bot can check it on an interval. Source: https://docs.x.ai/grok-bot/routine-triggers"
+    },
+    {
+      "id": "filter",
+      "lane": "event",
+      "col": 2,
+      "type": "backend",
+      "label": "Filter",
+      "sublabel": "does the event match?",
+      "explanation": "A trigger can be narrowed, for example to one channel, sender, or project. An event that does not match starts no run, and only activity that is new counts. Source: https://docs.x.ai/grok-bot/routine-triggers"
+    },
+    {
+      "id": "run",
+      "lane": "bot",
+      "col": 3,
+      "type": "backend",
+      "label": "Bot runs the instruction",
+      "sublabel": "laptop can be closed",
+      "emphasis": true,
+      "explanation": "The routine wakes its owning Bot, which carries out the saved instruction in the cloud. This continues even when your laptop is closed. Source: https://docs.x.ai/grok-bot/skills-routines-and-automations"
+    },
+    {
+      "id": "review",
+      "lane": "bot",
+      "col": 4,
+      "type": "security",
+      "label": "Auto Review",
+      "sublabel": "checks each action",
+      "explanation": "Each action the Bot is about to take passes through Auto Review, and most go ahead on their own. An action that needs you raises an approval card instead. Source: https://docs.x.ai/grok-bot/approvals-security-and-privacy"
+    },
+    {
+      "id": "card",
+      "lane": "you",
+      "col": 4,
+      "type": "security",
+      "label": "Approval card or draft",
+      "sublabel": "card closes after 30 min",
+      "explanation": "When background work such as a routine raises an approval card, the card stays open for 30 minutes. Email that a routine writes always waits as a draft until you press Send. Source: https://docs.x.ai/grok-bot/approvals-security-and-privacy"
+    },
+    {
+      "id": "result",
+      "lane": "you",
+      "col": 5,
+      "type": "frontend",
+      "label": "Result in the chat",
+      "sublabel": "review or handle exceptions",
+      "explanation": "What the routine ran shows up in the Bot's transcript, where you review the result or deal with an exception. xAI moved routines into the Bot's main view for this reason. Source: https://x.ai/news/designing-grok-bot"
+    },
+    {
+      "id": "expired",
+      "lane": "stops",
+      "col": 5,
+      "type": "external",
+      "label": "Expired",
+      "sublabel": "action not taken",
+      "explanation": "If nobody answers a background card in time, it closes as Expired and the Bot does not take that action. To finish the work, you ask the Bot to try again. Source: https://docs.x.ai/grok-bot/approvals-security-and-privacy"
+    },
+    {
+      "id": "ratelimit",
+      "lane": "stops",
+      "col": 3,
+      "type": "external",
+      "label": "Rate limit hit",
+      "sublabel": "fails, no retry",
+      "explanation": "A run that goes past an hourly limit fails and is not retried, so you rerun it or resend the webhook call. The limits are 200 runs an hour for one routine and 300 for all your routines together. Source: https://docs.x.ai/grok-bot/routine-triggers"
+    }
+  ],
+  "edges": [
+    {
+      "id": "define-schedule",
+      "from": "define",
+      "to": "schedule",
+      "label": "time"
+    },
+    {
+      "id": "define-event",
+      "from": "define",
+      "to": "event",
+      "label": "event",
+      "fromSide": "left",
+      "toSide": "left"
+    },
+    {
+      "id": "define-test",
+      "from": "define",
+      "to": "test",
+      "role": "branch"
+    },
+    {
+      "id": "schedule-run",
+      "from": "schedule",
+      "to": "run",
+      "label": "time comes",
+      "variant": "emphasis"
+    },
+    {
+      "id": "event-filter",
+      "from": "event",
+      "to": "filter",
+      "label": "new"
+    },
+    {
+      "id": "filter-run",
+      "from": "filter",
+      "to": "run",
+      "label": "match"
+    },
+    {
+      "id": "test-run",
+      "from": "test",
+      "to": "run",
+      "label": "run now",
+      "variant": "dashed",
+      "role": "branch"
+    },
+    {
+      "id": "run-review",
+      "from": "run",
+      "to": "review",
+      "label": "each action",
+      "variant": "emphasis"
+    },
+    {
+      "id": "review-result",
+      "from": "review",
+      "to": "result",
+      "label": "run ends",
+      "variant": "emphasis"
+    },
+    {
+      "id": "review-card",
+      "from": "review",
+      "to": "card",
+      "label": "needs you",
+      "variant": "security",
+      "role": "branch"
+    },
+    {
+      "id": "card-result",
+      "from": "card",
+      "to": "result",
+      "label": "Allow or Send"
+    },
+    {
+      "id": "card-expired",
+      "from": "card",
+      "to": "expired",
+      "label": "card unanswered",
+      "variant": "security",
+      "role": "error"
+    },
+    {
+      "id": "run-ratelimit",
+      "from": "run",
+      "to": "ratelimit",
+      "label": "over hourly cap",
+      "variant": "security",
+      "role": "error"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Timing",
+      "items": [
+        "A new schedule waits for its next time; it does not run when created",
+        "When Grok Bot is busy, a scheduled run waits and tries again",
+        "Run history shows Running, Succeeded, or Failed"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Approval boundary",
+      "items": [
+        "xAI advises approval for sending, buying, deleting, and publishing",
+        "A routine belongs to one Bot; skills are shared across your Bots"
+      ]
+    }
+  ]
+}

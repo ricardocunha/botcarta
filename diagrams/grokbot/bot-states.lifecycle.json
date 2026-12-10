@@ -1,0 +1,158 @@
+{
+  "schema_version": 3,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "Grok Bot: states of a Bot at work",
+    "subtitle": "The states xAI names for a Bot's avatar, arranged by us around one task, drawn from xAI's public pages as retrieved on 2026-12-10.",
+    "locale": "en",
+    "quality_profile": "showcase"
+  },
+  "mainPath": [
+    "idle",
+    "thinking",
+    "working",
+    "done"
+  ],
+  "states": [
+    {
+      "id": "idle",
+      "type": "start",
+      "label": "Idle",
+      "sublabel": "at rest",
+      "step": "01",
+      "explanation": "Before any work arrives the Bot is idle, and xAI shows this with a calm avatar. Work can come from your message, a routine's schedule, an event, or another Bot. Source: https://x.ai/news/designing-grok-bot"
+    },
+    {
+      "id": "thinking",
+      "type": "active",
+      "label": "Thinking",
+      "step": "02",
+      "explanation": "xAI names Thinking as one of the states a Bot's avatar can show. It does not describe what happens during it. Source: https://x.ai/news/designing-grok-bot"
+    },
+    {
+      "id": "working",
+      "type": "active",
+      "label": "Working",
+      "sublabel": "hover to see the action",
+      "step": "03",
+      "explanation": "While it works, the avatar's motion shows that the Bot is active, and hovering over it shows the current action. Source: https://x.ai/news/designing-grok-bot"
+    },
+    {
+      "id": "waiting",
+      "type": "waiting",
+      "label": "Waiting",
+      "sublabel": "approval card open",
+      "explanation": "When an action needs your OK, the Bot shows an approval card with the action and its inputs and waits for you. A card raised from your own chat message has no timer. Source: https://docs.x.ai/grok-bot/approvals-security-and-privacy"
+    },
+    {
+      "id": "blocked",
+      "type": "waiting",
+      "label": "Blocked",
+      "sublabel": "needs your help",
+      "explanation": "xAI lists Blocked as a state. It also says that the avatar changes when the Bot needs help, and we read the two together. You can then open its computer full screen, take control, and hand it back. Source: https://x.ai/news/designing-grok-bot"
+    },
+    {
+      "id": "done",
+      "type": "success",
+      "label": "Done",
+      "sublabel": "replies and notifies you",
+      "step": "04",
+      "explanation": "When the work is finished the Bot replies with everything it did. If you have closed your laptop, it keeps going and sends a notification when it is done. Source: https://docs.x.ai/grok-bot/how-grok-bot-works"
+    },
+    {
+      "id": "expired",
+      "type": "neutral",
+      "label": "Expired",
+      "sublabel": "action not taken",
+      "explanation": "An unanswered card from background work closes after 30 minutes, and a new message from you also closes any open card. The closed card says the action was not taken, and you ask the Bot to try again to finish. Source: https://docs.x.ai/grok-bot/approvals-security-and-privacy"
+    },
+    {
+      "id": "stopped",
+      "type": "neutral",
+      "label": "Stopped",
+      "sublabel": "you sent Stop now",
+      "explanation": "xAI says to send a direct Stop now message when work should end at once. Actions the Bot already finished are not undone. Source: https://docs.x.ai/grok-bot/chat-and-collaboration"
+    }
+  ],
+  "transitions": [
+    {
+      "id": "idle-thinking",
+      "from": "idle",
+      "to": "thinking",
+      "label": "work arrives"
+    },
+    {
+      "id": "thinking-working",
+      "from": "thinking",
+      "to": "working",
+      "label": "work begins"
+    },
+    {
+      "id": "working-done",
+      "from": "working",
+      "to": "done",
+      "label": "finished",
+      "variant": "emphasis"
+    },
+    {
+      "id": "working-waiting",
+      "from": "working",
+      "to": "waiting",
+      "label": "needs your OK",
+      "variant": "security"
+    },
+    {
+      "id": "waiting-working",
+      "from": "waiting",
+      "to": "working",
+      "label": "Allow"
+    },
+    {
+      "id": "waiting-expired",
+      "from": "waiting",
+      "to": "expired",
+      "label": "card closes",
+      "note": "30 min for background work",
+      "variant": "security"
+    },
+    {
+      "id": "working-blocked",
+      "from": "working",
+      "to": "blocked",
+      "label": "SSO, passkey, CAPTCHA"
+    },
+    {
+      "id": "blocked-working",
+      "from": "blocked",
+      "to": "working",
+      "label": "I'm done, continue"
+    },
+    {
+      "id": "working-stopped",
+      "from": "working",
+      "to": "stopped",
+      "label": "Stop now",
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "What this shows",
+      "items": [
+        "Six state names come from xAI's design article. Expired is the label xAI's docs give a closed card, and Stopped is our name for what follows Stop now.",
+        "Our reading: xAI's text lists Thinking before Working, but its lifecycle figure puts Thinking after Blocked. The order here is ours.",
+        "Our reading, not xAI's: Waiting is an open approval card, and Blocked is a step that needs your help.",
+        "A phone can notify you when a Bot finishes or is waiting for you"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Left out",
+      "items": [
+        "After Deny, xAI says only that the Bot skips that action and will not retry it until your next message",
+        "A new message can redirect the current work at any point"
+      ]
+    }
+  ]
+}
