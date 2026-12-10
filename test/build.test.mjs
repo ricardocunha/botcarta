@@ -23,6 +23,16 @@ function buildGallery({ diagram = (cited) => cited, theme = defaultTheme } = {})
 	return { status, stderr, dist: join(dir, 'dist') };
 }
 
+function withoutWidths(cited) {
+	for (const node of cited.nodes) delete node.width;
+	return cited;
+}
+
+function diagramTag(dist) {
+	const page = readFileSync(join(dist, 'demo-tool-call.html'), 'utf8');
+	return page.slice(page.indexOf('class="diagram-container"')).match(/<svg viewBox="[^>]*>/)[0];
+}
+
 test('builds a themed page and lists it in the index', () => {
 	const { status, stderr, dist } = buildGallery();
 	assert.equal(status, 0, stderr);
@@ -34,6 +44,43 @@ test('builds a themed page and lists it in the index', () => {
 	const preview = readFileSync(join(dist, 'demo-tool-call-dark.svg'), 'utf8');
 	assert.match(preview, /<\/style><rect [^>]*fill="#141414"\/>/);
 	assert.equal(preview.match(/<g [^>]*data-node-mark=/g)?.length, example.nodes.length);
+});
+
+test('widens a workflow node for its icon, unless its author set a width', () => {
+	const [fitted, authored] = example.nodes;
+	const { status, stderr, dist } = buildGallery({
+		diagram: (cited) => {
+			delete cited.nodes[0].width;
+			return cited;
+		},
+	});
+	assert.equal(status, 0, stderr);
+	const page = readFileSync(join(dist, 'demo-tool-call.html'), 'utf8');
+	const widthOf = ({ id }) => Number(page.match(new RegExp(`data-node-id="${id}"[^]*?<rect [^>]*width="([\\d.]+)"`))?.[1]);
+	assert.equal(widthOf(fitted), 160);
+	assert.equal(widthOf(authored), authored.width);
+});
+
+test('narrows the nodes when Archify rejects the widest layout', () => {
+	const { status, stderr, dist } = buildGallery({ diagram: withoutWidths });
+	assert.equal(status, 0, stderr);
+	const width = Number(stderr.match(/nodes are at least (\d+) px wide, not 160 px\. Archify rejected 160 px: \[/)?.[1]);
+	assert.ok(width < 160, stderr);
+	const page = readFileSync(join(dist, 'demo-tool-call.html'), 'utf8');
+	assert.match(page, new RegExp(`data-node-id="${example.nodes[0].id}"[^]*?<rect [^>]*width="${width}"`));
+});
+
+test('declares a reading floor of 8 px and leaves the page fit to Archify', () => {
+	const { status, stderr, dist } = buildGallery();
+	assert.equal(status, 0, stderr);
+	assert.match(diagramTag(dist), / data-reader-min-text="8"/);
+	assert.doesNotMatch(diagramTag(dist), / data-reader-fit=/);
+});
+
+test('keeps the page fit of the diagram as written when its nodes widen', () => {
+	const { status, stderr, dist } = buildGallery({ diagram: withoutWidths });
+	assert.equal(status, 0, stderr);
+	assert.match(diagramTag(dist), / data-reader-fit="width-first"/);
 });
 
 test('rejects a node that cites no source', () => {
@@ -56,6 +103,7 @@ test('rejects an edge to a node that does not exist', () => {
 	});
 	assert.equal(status, 1);
 	assert.match(stderr, /no-such-node/);
+	assert.doesNotMatch(stderr, /Archify rejected/);
 });
 
 test('rejects a theme whose text is too faint to read', () => {

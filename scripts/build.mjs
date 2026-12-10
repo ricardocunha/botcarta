@@ -16,6 +16,15 @@ const PRIMARY_NODES = {
 	dataflow: 'nodes',
 };
 const PRESET = 'classic';
+// Archify fits a workflow node to its text, as narrow as 92 px. The viewer
+// draws a mark beside that text, so the build asks for a minimum width: the
+// first of these that Archify's layout accepts. Wider nodes can make edges
+// cross, or make the canvas too wide to read, and Archify rejects both.
+const WORKFLOW_NODE_WIDTHS = [160, 152, 144, 136, 128];
+// Archify's page draws a diagram smaller to fit the screen. A page can declare
+// the smallest size for its labels and sublabels, and Archify keeps to it
+// while the window is wide enough. A page that declares none gets this one.
+const READING_FLOOR_PX = 8;
 const MAX_PAGE_BYTES = 1_500_000;
 const ARCHIFY_LICENSE_FILES = ['LICENSE', 'LICENSE-MIT', 'NOTICE', 'THIRD_PARTY_NOTICES.md'];
 const FONT_FACES = /@font-face\s*\{[^}]*\}\s*/g;
@@ -53,6 +62,76 @@ function isCited(node, meta) {
 	return Boolean(meta.repository && node.sources?.length) || /https:\/\/\S+/.test(node.explanation ?? '');
 }
 
+// What Archify found wrong with a layout, or null when it accepted it. Archify
+// lists its findings one per line, each starting with a rule in brackets, and
+// puts its advice after a dash. A failure with no finding is not about the
+// layout, so it is thrown again.
+function layoutFinding(action) {
+	try {
+		action();
+		return null;
+	} catch (error) {
+		const lines = error instanceof BuildError ? error.message.split('\n').map((line) => line.replace(/^[-\s]+/, '')) : [];
+		const finding = lines.find((line) => line.startsWith('['));
+		if (!finding) throw error;
+		return finding.split(' — ')[0];
+	}
+}
+
+// The width Archify gave each node, read from the page it rendered.
+function fittedWidths(name, html, nodes) {
+	return new Map(nodes.map(({ id }) => {
+		const at = html.indexOf(`data-node-id="${id}"`);
+		const width = at < 0 ? NaN : Number(/<rect [^>]*width="([\d.]+)"/.exec(html.slice(at))?.[1]);
+		if (!Number.isFinite(width)) throw new BuildError(`${name}: cannot read the width of node "${id}" from the rendered page`);
+		return [id, width];
+	}));
+}
+
+// `written` is the page of the diagram as written. This renders the diagram
+// again with the widest nodes Archify accepts, and as written when it accepts
+// none. A width the author set wins, and a node that Archify fitted wider
+// keeps Archify's fit.
+function renderWidened({ name, diagram, written, render }) {
+	const fitted = fittedWidths(name, written, diagram.nodes);
+	let rejected = null;
+	for (const minimum of WORKFLOW_NODE_WIDTHS) {
+		const nodes = diagram.nodes.map((node) => (!Number.isFinite(node.width) && fitted.get(node.id) < minimum ? { ...node, width: minimum } : node));
+		if (nodes.every((node, i) => node === diagram.nodes[i])) break;
+		const finding = layoutFinding(() => render({ ...diagram, nodes }));
+		if (!finding) {
+			if (rejected) console.warn(`${name}: nodes are at least ${minimum} px wide, not ${WORKFLOW_NODE_WIDTHS[0]} px. Archify rejected ${rejected}`);
+			return;
+		}
+		rejected = `${minimum} px: ${finding}`;
+	}
+	if (!rejected) return;
+	render(diagram);
+	console.warn(`${name}: each node keeps the width Archify fits to its text. Archify rejected ${rejected}`);
+}
+
+// Archify's page reads its reading rules from the diagram's <svg> tag.
+function diagramTag(html) {
+	const container = html.indexOf('class="diagram-container"');
+	const start = container < 0 ? -1 : html.indexOf('<svg viewBox="', container);
+	const end = start < 0 ? -1 : html.indexOf('>', start);
+	return end < 0 ? null : { end, tag: html.slice(start, end) };
+}
+
+// Archify picks how a page fits the screen from the shape of the canvas, and
+// wider nodes change that shape. The page keeps the fit Archify picked for
+// the diagram as written, so widening changes the nodes and not the page.
+function withReaderRules(html, written) {
+	const [page, source] = [diagramTag(html), diagramTag(written)];
+	if (!page || !source) return null;
+	const fit = / data-reader-fit="[^"]*"/.exec(source.tag)?.[0];
+	const rules = [
+		fit && !page.tag.includes(' data-reader-fit=') && fit,
+		!page.tag.includes(' data-reader-min-text=') && ` data-reader-min-text="${READING_FLOOR_PX}"`,
+	];
+	return html.slice(0, page.end) + rules.filter(Boolean).join('') + html.slice(page.end);
+}
+
 // The page's own export carries the nodes as the viewer draws them. The
 // embedded fonts are dropped: an index thumbnail does not need them.
 async function writePreviews(chrome, page, stem) {
@@ -79,19 +158,26 @@ async function buildDiagram({ archify, chrome, pageHead, tmp, bot, file }) {
 	const stem = `${bot.id}-${slug}`;
 	Object.assign(diagram.meta, { visual_preset: PRESET, parentHref: 'index.html', output: `${stem}.html` });
 	const input = join(tmp, `${bot.id}-${file}`);
-	writeFileSync(input, JSON.stringify(diagram));
 
 	const cli = join(archify, 'bin/archify.mjs');
 	const page = join(opt.out, `${stem}.html`);
 	const { repository } = diagram.meta;
 	const citedPaths = diagram[nodesKey].flatMap((node) => (node.sources ?? []).map((source) => source.path));
 	const repoRoot = repository ? ['--repo-root', ensureCitedFiles(bot.id, repository, [...new Set(citedPaths)])] : [];
-	run('node', [cli, 'render', type, input, page, ...repoRoot]);
+	const render = (document) => {
+		writeFileSync(input, JSON.stringify(document));
+		run('node', [cli, 'render', type, input, page, ...repoRoot]);
+	};
+	render(diagram);
+	const written = readFileSync(page, 'utf8');
+	if (type === 'workflow') renderWidened({ name, diagram, written, render });
 	const html = readFileSync(page, 'utf8');
 	if (html.split('</head>').length !== 2) {
 		throw new BuildError(`${name}: the rendered page must contain exactly one </head> for the theme and node designs to go in`);
 	}
-	writeFileSync(page, html.replace('</head>', () => `${pageHead}</head>`));
+	const ruled = withReaderRules(html.replace('</head>', () => `${pageHead}</head>`), written);
+	if (!ruled) throw new BuildError(`${name}: the rendered page has no diagram <svg> to set the reading floor on`);
+	writeFileSync(page, ruled);
 	run('node', [cli, 'check', page]);
 	const bytes = statSync(page).size;
 	if (bytes > MAX_PAGE_BYTES) throw new BuildError(`${name}: the page is ${bytes} bytes, over the ${MAX_PAGE_BYTES} byte cap`);
