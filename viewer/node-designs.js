@@ -43,9 +43,13 @@
 	const ABOVE_MAX = 50;
 	const MIN_MARK = 16;
 	const MIN_FONT = 7;
-	// A two-word row shrinks this far before it splits into one word per line.
+	// Text may shrink this far and still count as full size. A two-word row
+	// shrinks this far before it splits into one word per line.
 	const NEAR_FULL = 0.95;
 	const RING_CLEARANCE = 3;
+	// A box at least this many times wider than tall keeps its mark beside the
+	// text. Stacked there, the mark has to shrink to a dot to clear the text.
+	const WIDE = 2;
 	const INDEX_GAP = 4;
 
 	const html = document.documentElement;
@@ -227,28 +231,29 @@
 		return options.reduce((combos, forms) => combos.flatMap((combo) => forms.map((form) => [...combo, form])), [[]]);
 	}
 
-	// A two-word row kept on one line counts as full size down to NEAR_FULL,
-	// since splitting it would read worse than shrinking it that little.
+	// A plan is worth the smaller of two shares: its mark against the largest
+	// mark, and its text area against full size. Text within NEAR_FULL of its
+	// size counts as full, since a shrink that small is hard to see. So full-size text
+	// beside a mark a third the size is worth a third, and so is a full-size
+	// mark beside text at a third of its area.
 	function rate(plan, rows, largest) {
 		const scale = Math.min(1, ...plan.scales);
-		const full = Math.min(1, ...plan.scales.map((s, i) => (plan.rows[i].lines.length === 1 && rows[i].wrapped.some((form) => form.weak) ? s / NEAR_FULL : s)));
 		return {
 			...plan,
 			legible: plan.scales.every((s, i) => rows[i].size * s >= MIN_FONT - 0.001),
 			scale,
-			tier: full >= 0.999 ? 2 : full >= NEAR_FULL ? 1 : 0,
 			share: Math.min(1, plan.mark.size / largest),
 			wraps: plan.rows.filter((row) => row.lines.length > 1).length,
 			rough: plan.rows.filter((row) => row.rough).length,
 		};
 	}
 
-	// Legible first, then text at full size, then the largest mark, then fewer
-	// wrapped rows, then fewer breaks away from a comma. Marks within a tenth of
-	// each other count as equal here, since a wrap costs more than a few px of mark.
-	// Once text has to shrink, a smaller mark counts as the square root of its
-	// share, so text matters more.
-	const rank = (plan) => [Number(plan.legible), plan.tier, plan.tier ? Math.floor(plan.share * 10) : Math.min(plan.scale, Math.sqrt(plan.share)), -plan.wraps, -plan.rough, plan.share, plan.scale];
+	const worth = ({ scale, share }) => Math.min(scale >= NEAR_FULL ? 1 : scale ** 2, share);
+
+	// Legible first, then no mark stacked on a wide box, then worth in tenths,
+	// then fewer wrapped rows, then fewer breaks away from a comma, then exact
+	// worth. Tenths come first because a wrap costs more than a few px of mark.
+	const rank = (plan) => [Number(plan.legible), -Number(plan.cramped), Math.floor(worth(plan) * 10), -plan.wraps, -plan.rough, worth(plan), plan.share, plan.scale];
 
 	function better(a, b) {
 		const [x, y] = [rank(a), rank(b)];
@@ -261,15 +266,15 @@
 	function layout(box, rows, design, { index, ringInset }) {
 		const corner = indexBox(box, index, ringInset);
 		const marks = markSizes(box, design, ringInset);
-		const best = (width, place) => choices(rows, width)
-			.map((forms) => rate(place(forms), rows, marks[0].size))
+		const best = (width, cramped, place) => choices(rows, width)
+			.map((forms) => ({ ...rate(place(forms), rows, marks[0].size), cramped }))
 			.reduce((kept, plan) => (better(plan, kept) ? plan : kept));
 		return [
 			...marks.map((mark) => {
 				const { width, room } = besideColumn(box, design, mark, corner);
-				return { key: `beside ${mark.size}`, index: corner, ...best(Math.min(width, room), (forms) => beside(box, rows, forms, design, mark, corner)) };
+				return { key: `beside ${mark.size}`, index: corner, ...best(Math.min(width, room), false, (forms) => beside(box, rows, forms, design, mark, corner)) };
 			}),
-			{ key: 'above', index: corner, ...best(box.w - 2 * TEXT_PAD, (forms) => above(box, rows, forms, design, corner)) },
+			{ key: 'above', index: corner, ...best(box.w - 2 * TEXT_PAD, box.w >= WIDE * box.h, (forms) => above(box, rows, forms, design, corner)) },
 		];
 	}
 
@@ -282,7 +287,7 @@
 			if (chosen.includes(undefined)) continue;
 			const together = {
 				legible: chosen.every((plan) => plan.legible),
-				tier: Math.min(...chosen.map((plan) => plan.tier)),
+				cramped: chosen.some((plan) => plan.cramped),
 				share: Math.min(...chosen.map((plan) => plan.share)),
 				scale: Math.min(...chosen.map((plan) => plan.scale)),
 				wraps: chosen.reduce((sum, plan) => sum + plan.wraps, 0),
