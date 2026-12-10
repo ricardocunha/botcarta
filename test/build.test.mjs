@@ -31,7 +31,7 @@ test('builds a themed page and lists it in the index', () => {
 	assert.ok(index.includes(example.meta.title));
 	assert.ok(index.includes('Demo Bot'));
 	assert.ok(readFileSync(join(dist, 'demo-tool-call.html'), 'utf8').includes(defaultTheme));
-	assert.match(readFileSync(join(dist, 'demo-tool-call-dark.svg'), 'utf8'), /class="archify-bake-background"[^>]*fill="#07161d"/);
+	assert.match(readFileSync(join(dist, 'demo-tool-call-dark.svg'), 'utf8'), /class="archify-bake-background"[^>]*fill="#141414"/);
 });
 
 test('rejects a node that cites no source', () => {
@@ -57,7 +57,7 @@ test('rejects an edge to a node that does not exist', () => {
 });
 
 test('rejects a theme whose text is too faint to read', () => {
-	const { status, stderr } = buildGallery({ theme: defaultTheme.replace('--text: #f4efe2', '--text: #12303b') });
+	const { status, stderr } = buildGallery({ theme: defaultTheme.replace('--text: #ffffff', '--text: #333333') });
 	assert.equal(status, 1);
 	assert.match(stderr, /dark: --text on --bg is [\d.]+:1, needs 4\.5:1/);
 });

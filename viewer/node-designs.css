@@ -1,0 +1,54 @@
+/* Rules that start with svg travel into the page's own SVG and PNG exports.
+   Rules that start with html stay on the live page. */
+svg g[data-node-id] > text {
+	font-family: -apple-system, BlinkMacSystemFont, "Inter Variable", "Segoe UI", sans-serif;
+}
+svg [data-node-mark] > rect { stroke-width: 0.025; }
+svg [data-node-mark] .nd-shape { stroke-width: 0.12; stroke-linejoin: round; }
+svg [data-node-mark] .nd-edge { fill: var(--mark-edge); stroke: var(--mark-edge); stroke-width: 0.17; stroke-linejoin: round; }
+svg [data-node-mark] .nd-ink { fill: var(--ink); stroke: none; }
+svg [data-node-mark] .nd-pen { fill: none; stroke: var(--ink); stroke-linecap: round; stroke-linejoin: round; }
+
+@media (prefers-reduced-motion: no-preference) {
+	html:not([data-motion="still"]) .diagram-container svg [data-node-mark] [data-blink] {
+		transform-box: fill-box;
+		transform-origin: center;
+		animation: nd-blink 6.1s var(--nd-blink-delay, 0s) infinite;
+	}
+}
+@keyframes nd-blink {
+	0%, 95%, 100% { transform: scaleY(1); }
+	97% { transform: scaleY(0.1); }
+}
+
+html .toolbar .preset-wrap { display: none; }
+html .node-design-picker {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4rem;
+	min-height: 2.75rem;
+	padding: 0 0.375rem 0 0.625rem;
+	color: var(--toolbar-text);
+	font-size: 0.8125rem;
+	font-weight: 500;
+	white-space: nowrap;
+}
+html .node-design-picker select {
+	appearance: none;
+	margin: 0;
+	padding: 0.3rem 1.5rem 0.3rem 0.55rem;
+	border: 1px solid var(--toolbar-border);
+	border-radius: 0.5rem;
+	background: var(--toolbar-bg);
+	color: var(--toolbar-text);
+	font: inherit;
+	cursor: pointer;
+}
+html .node-design-picker select:hover { background: var(--toolbar-hover); }
+html .node-design-picker select:focus-visible { outline: 2px solid var(--frontend-stroke); outline-offset: 1px; }
+html .node-design-picker .toolbar-chevron {
+	position: absolute;
+	right: 0.9rem;
+	pointer-events: none;
+}

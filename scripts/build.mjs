@@ -51,7 +51,7 @@ function isCited(node, meta) {
 	return Boolean(meta.repository && node.sources?.length) || /https:\/\/\S+/.test(node.explanation ?? '');
 }
 
-async function buildDiagram({ archify, svg, themeCss, tmp, bot, file }) {
+async function buildDiagram({ archify, svg, pageHead, tmp, bot, file }) {
 	const name = `${bot.id}/${file}`;
 	const [slug, type] = file.split('.');
 	const nodesKey = PRIMARY_NODES[type];
@@ -76,9 +76,9 @@ async function buildDiagram({ archify, svg, themeCss, tmp, bot, file }) {
 	run('node', [cli, 'render', type, input, page, ...repoRoot]);
 	const html = readFileSync(page, 'utf8');
 	if (html.split('</head>').length !== 2) {
-		throw new BuildError(`${name}: the rendered page must contain exactly one </head> for the theme to go in`);
+		throw new BuildError(`${name}: the rendered page must contain exactly one </head> for the theme and node designs to go in`);
 	}
-	writeFileSync(page, html.replace('</head>', () => `<style>${themeCss}</style></head>`));
+	writeFileSync(page, html.replace('</head>', () => `${pageHead}</head>`));
 	run('node', [cli, 'check', page]);
 	const bytes = statSync(page).size;
 	if (bytes > MAX_PAGE_BYTES) throw new BuildError(`${name}: the page is ${bytes} bytes, over the ${MAX_PAGE_BYTES} byte cap`);
@@ -112,6 +112,9 @@ async function build() {
 	const { loadViewerStyles } = await import(join(archify, 'renderers/shared/svg-bake.mjs'));
 	const svg = { exportSvgArtifacts, styles: loadViewerStyles(themedTemplate) };
 
+	const viewer = (file) => readFileSync(join(root, 'viewer', file), 'utf8');
+	const pageHead = `<style>${themeCss}</style><style>${viewer('node-designs.css')}</style><script>${viewer('node-designs.js')}</script>`;
+
 	const started = Date.now();
 	const bots = [];
 	for (const entry of readdirSync(opt.diagrams, { withFileTypes: true }).filter((item) => item.isDirectory())) {
@@ -119,7 +122,7 @@ async function build() {
 		const files = readdirSync(join(opt.diagrams, bot.id)).filter((file) => /^[a-z0-9-]+\.[a-z]+\.json$/.test(file));
 		const diagrams = [];
 		files.sort((a, b) => typeRank(a) - typeRank(b) || a.localeCompare(b));
-		for (const file of files) diagrams.push(await buildDiagram({ archify, svg, themeCss, tmp, bot, file }));
+		for (const file of files) diagrams.push(await buildDiagram({ archify, svg, pageHead, tmp, bot, file }));
 		bots.push({ ...bot, diagrams });
 	}
 	bots.sort((a, b) => isTraced(b) - isTraced(a) || a.name.localeCompare(b.name));

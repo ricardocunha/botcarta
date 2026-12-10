@@ -3,8 +3,10 @@ const NODE_TYPES = ['frontend', 'backend', 'database', 'cloud', 'security', 'mes
 const CHECKS = [
 	['text', 'bg', 4.5],
 	['text', 'mask', 4.5],
+	['text', 'plate', 4.5],
 	['text-muted', 'bg', 4.5],
 	['text-muted', 'mask', 4.5],
+	['text-muted', 'plate', 4.5],
 	['text-faint', 'bg', 4.5],
 	['text-dim', 'bg', 3],
 	['edge-label', 'bg', 4.5],
@@ -15,8 +17,9 @@ const CHECKS = [
 	['arrow-dashed', 'bg', 3],
 	...NODE_TYPES.flatMap((type) => [
 		[`${type}-stroke`, 'bg', 3],
-		['text', `${type}-fill`, 4.5],
-		['text-muted', `${type}-fill`, 4.5],
+		[`${type}-stroke`, 'plate', 4.5],
+		['ink', `${type}-fill`, 4.5],
+		['ink-muted', `${type}-fill`, 4.5],
 	]),
 ];
 
