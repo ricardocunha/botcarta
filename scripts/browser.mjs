@@ -49,6 +49,16 @@ export async function launchChrome() {
 		await Archify.layoutStability.whenStable();
 	})()`);
 
+	// A PNG of a page at an exact size.
+	async function capture(file, { width, height }) {
+		await browser.cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, session);
+		await open(file);
+		await evaluate(`Promise.all([document.fonts.ready, ...[...document.images].map((image) => image.decode())]).then(() => true)`);
+		const { data } = await browser.cdp.send('Page.captureScreenshot', { format: 'png' }, session);
+		await browser.cdp.send('Emulation.clearDeviceMetricsOverride', {}, session);
+		return Buffer.from(data, 'base64');
+	}
+
 	async function download(expression) {
 		let unsubscribe;
 		const finished = new Promise((resolve, reject) => {
@@ -74,5 +84,5 @@ export async function launchChrome() {
 		rmSync(downloads, { recursive: true, force: true });
 	}
 
-	return { evaluate, open, settle, download, close };
+	return { evaluate, open, settle, capture, download, close };
 }

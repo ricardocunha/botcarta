@@ -58,6 +58,16 @@ test('credits the author on every page and sends reports to this repository', ()
 	}
 });
 
+test('gives each page its own title, address, and image for a shared link', () => {
+	const { status, stderr, dist } = buildGallery();
+	assert.equal(status, 0, stderr);
+	const page = readFileSync(join(dist, 'demo-tool-call.html'), 'utf8');
+	assert.ok(page.includes(`<meta property="og:title" content="${example.meta.title}">`));
+	assert.ok(page.includes(`<meta property="og:url" content="${pkg.homepage}demo-tool-call.html">`));
+	assert.ok(page.includes(`<meta property="og:image" content="${pkg.homepage}demo-tool-call.png">`));
+	assert.ok(readFileSync(join(dist, 'index.html'), 'utf8').includes(`<meta property="og:image" content="${pkg.homepage}index.png">`));
+});
+
 test('widens a workflow node for its icon, unless its author set a width', () => {
 	const [fitted, authored] = example.nodes;
 	const { status, stderr, dist } = buildGallery({

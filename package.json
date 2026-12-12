@@ -25,6 +25,7 @@
   },
   "gallery": {
     "title": "Botcarta",
+    "cardTitle": "How AI bots work, in diagrams you can check",
     "tagline": "Interactive diagrams of how AI bots work. Click a node to read what it does and where that is written down.",
     "authorAbout": "a principal architect who builds AI products and the platforms that run them",
     "authorLinks": {

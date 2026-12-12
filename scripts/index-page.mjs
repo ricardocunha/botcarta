@@ -7,7 +7,7 @@ const TYPE_LABELS = {
 };
 
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
-const esc = (text) => String(text).replace(/[&<>"]/g, (char) => ESCAPES[char]);
+export const esc = (text) => String(text).replace(/[&<>"]/g, (char) => ESCAPES[char]);
 
 const link = ([label, href]) => `<a href="${esc(href)}">${esc(label)}</a>`;
 const authorLine = ({ author, authorLinks }) => [link([author.name, author.url]), ...Object.entries(authorLinks).map(link)];
@@ -53,7 +53,7 @@ function section(bot) {
 		</section>`;
 }
 
-export function renderIndex({ gallery, themeCss, bots }) {
+export function renderIndex({ gallery, themeCss, bots, shareTags }) {
 	const { title, tagline } = gallery;
 	const [name, ...profiles] = authorLine(gallery);
 	return `<!doctype html>
@@ -63,7 +63,7 @@ export function renderIndex({ gallery, themeCss, bots }) {
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title>${esc(title)}</title>
 	<meta name="description" content="${esc(tagline)}">
-	<meta name="author" content="${esc(gallery.author.name)}">
+	${shareTags}
 	<script>
 		const scheme = matchMedia('(prefers-color-scheme: dark)');
 		const apply = () => { document.documentElement.dataset.theme = scheme.matches ? 'dark' : 'light'; };

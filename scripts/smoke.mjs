@@ -185,6 +185,15 @@ async function checkPicker(file) {
 	await evaluate(`localStorage.clear()`);
 }
 
+// A shared link shows the page's card, at the size its tags promise.
+async function checkCard(file) {
+	const tag = (name) => evaluate(`document.querySelector('meta[property="og:${name}"]')?.content`);
+	const image = new URL(await tag('image')).pathname.split('/').at(-1);
+	assert.ok(existsSync(join(opt.out, image)), `${file}: its share image ${image} is missing`);
+	const png = readFileSync(join(opt.out, image));
+	assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)].map(String), [await tag('image:width'), await tag('image:height')], `${file}: ${image} is not the size its tags give`);
+}
+
 async function checkDiagram(file) {
 	await checkDesigns(file);
 	await checkPicker(file);
@@ -195,6 +204,7 @@ async function checkDiagram(file) {
 		assert.equal(background, palette[theme].bg, `${file}: the ${theme} page background is not the theme's`);
 		assert.equal(await exportedPngCorner(), palette[theme].bg, `${file}: the ${theme} PNG export does not use the theme background`);
 	}
+	await checkCard(file);
 	const label = await evaluate(`(() => {
 		const node = document.querySelector('g[data-node-id]');
 		node.dispatchEvent(new MouseEvent('click', { bubbles: true }));
@@ -205,6 +215,7 @@ async function checkDiagram(file) {
 
 async function checkIndex(diagrams) {
 	await open('index.html');
+	await checkCard('index.html');
 	const links = await evaluate(`[...document.querySelectorAll('a.card')].map((card) => card.getAttribute('href'))`);
 	assert.deepEqual(links.toSorted(), diagrams.toSorted(), 'index.html does not link every diagram exactly once');
 	const images = await evaluate(`[...document.querySelectorAll('.card source, .card img')].map((image) => image.getAttribute('srcset') ?? image.getAttribute('src'))`);

@@ -6,7 +6,8 @@ import { parseArgs } from 'node:util';
 import { ChromeMissingError, launchChrome } from './browser.mjs';
 import { ensureArchify, ensureCitedFiles } from './pinned.mjs';
 import { themeFailures } from './contrast.mjs';
-import { renderIndex, renderPageFooter } from './index-page.mjs';
+import { esc, renderIndex, renderPageFooter } from './index-page.mjs';
+import { CARD, renderShareCard, shareTags } from './share-card.mjs';
 
 const PRIMARY_NODES = {
 	architecture: 'components',
@@ -31,7 +32,7 @@ const FONT_FACES = /@font-face\s*\{[^}]*\}\s*/g;
 
 const root = resolve(import.meta.dirname, '..');
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
-const gallery = { ...pkg.gallery, author: pkg.author, source: pkg.repository };
+const gallery = { ...pkg.gallery, author: pkg.author, source: pkg.repository, homepage: pkg.homepage };
 const { values: opt } = parseArgs({
 	options: {
 		diagrams: { type: 'string', default: join(root, 'diagrams') },
@@ -143,18 +144,21 @@ function dressPage(name, html, parts) {
 	return html;
 }
 
-// The page's own export carries the nodes as the viewer draws them. The
-// embedded fonts are dropped: an index thumbnail does not need them.
+// The page's own export carries the nodes as the viewer draws them. The index
+// thumbnails drop the embedded fonts, which they do not need. Returns the light
+// export with its fonts, for the share card.
 async function writePreviews(chrome, page, stem) {
 	await chrome.open(page);
 	await chrome.settle();
+	const exported = {};
 	for (const theme of ['dark', 'light']) {
-		const svg = (await chrome.download(`void Archify.exportMenu.run('svg-${theme}')`)).toString('utf8');
-		writeFileSync(join(opt.out, `${stem}-${theme}.svg`), svg.replace(FONT_FACES, ''));
+		exported[theme] = (await chrome.download(`void Archify.exportMenu.run('svg-${theme}')`)).toString('utf8');
+		writeFileSync(join(opt.out, `${stem}-${theme}.svg`), exported[theme].replace(FONT_FACES, ''));
 	}
+	return exported.light;
 }
 
-async function buildDiagram({ archify, chrome, parts, tmp, bot, file }) {
+async function buildDiagram({ archify, chrome, partsFor, writeCard, tmp, bot, file }) {
 	const name = `${bot.id}/${file}`;
 	const [slug, type] = file.split('.');
 	const nodesKey = PRIMARY_NODES[type];
@@ -182,6 +186,8 @@ async function buildDiagram({ archify, chrome, parts, tmp, bot, file }) {
 	render(diagram);
 	const written = readFileSync(page, 'utf8');
 	if (type === 'workflow') renderWidened({ name, diagram, written, render });
+	const { title, subtitle = '' } = diagram.meta;
+	const parts = partsFor({ title, about: subtitle, page: `${stem}.html`, image: `${stem}.png` });
 	const ruled = withReaderRules(dressPage(name, readFileSync(page, 'utf8'), parts), written);
 	if (!ruled) throw new BuildError(`${name}: the rendered page has no diagram <svg> to set the reading floor on`);
 	writeFileSync(page, ruled);
@@ -189,13 +195,15 @@ async function buildDiagram({ archify, chrome, parts, tmp, bot, file }) {
 	const bytes = statSync(page).size;
 	if (bytes > MAX_PAGE_BYTES) throw new BuildError(`${name}: the page is ${bytes} bytes, over the ${MAX_PAGE_BYTES} byte cap`);
 
-	await writePreviews(chrome, page, stem);
+	const svg = await writePreviews(chrome, page, stem);
+	await writeCard({ title, svg, image: `${stem}.png` });
 
 	return {
 		stem,
 		type,
-		title: diagram.meta.title,
-		subtitle: diagram.meta.subtitle ?? '',
+		title,
+		subtitle,
+		svg,
 		nodeCount: diagram[nodesKey].length,
 		repository,
 	};
@@ -225,12 +233,18 @@ async function buildGallery({ archify, chrome, themeCss }) {
 	const pageHead = `<style>${themeCss}</style><style>${viewer('node-designs.css')}${viewer('footer.css')}</style><script>${viewer('node-designs.js')}</script>`;
 	const font = readFileSync(join(root, 'fonts/inter-latin.woff2')).toString('base64');
 	const fontFace = `@font-face { font-family: "Inter Variable"; font-weight: 100 900; src: url(data:font/woff2;base64,${font}) format("woff2"); }`;
-	const parts = [
+	const partsFor = (shared) => [
 		// The page's own export copies this block, so an exported file has the font too.
 		['<style id="archify-fonts">', `<style id="archify-fonts">${fontFace}`],
-		['</head>', `${pageHead}</head>`],
+		['</head>', `<meta name="description" content="${esc(shared.about)}">${shareTags({ gallery, ...shared })}${pageHead}</head>`],
 		['<script>\n    var Archify = {};', `${renderPageFooter(gallery)}<script>\n    var Archify = {};`],
 	];
+
+	const writeCard = async ({ title, svg, image }) => {
+		const card = join(tmp, 'card.html');
+		writeFileSync(card, renderShareCard({ gallery, title, svg, fontFace, themeCss }));
+		writeFileSync(join(opt.out, image), await chrome.capture(card, CARD));
+	};
 
 	const started = Date.now();
 	const bots = [];
@@ -239,13 +253,15 @@ async function buildGallery({ archify, chrome, themeCss }) {
 		const files = readdirSync(join(opt.diagrams, bot.id)).filter((file) => /^[a-z0-9-]+\.[a-z]+\.json$/.test(file));
 		const diagrams = [];
 		files.sort((a, b) => typeRank(a) - typeRank(b) || a.localeCompare(b));
-		for (const file of files) diagrams.push(await buildDiagram({ archify, chrome, parts, tmp, bot, file }));
+		for (const file of files) diagrams.push(await buildDiagram({ archify, chrome, partsFor, writeCard, tmp, bot, file }));
 		bots.push({ ...bot, diagrams });
 	}
 	bots.sort((a, b) => isTraced(b) - isTraced(a) || a.name.localeCompare(b.name));
-	rmSync(tmp, { recursive: true, force: true });
 
-	writeFileSync(join(opt.out, 'index.html'), renderIndex({ gallery, themeCss, bots }));
+	const shared = { title: gallery.cardTitle, about: gallery.tagline, page: '', image: 'index.png' };
+	await writeCard({ ...shared, svg: bots[0].diagrams[0].svg });
+	rmSync(tmp, { recursive: true, force: true });
+	writeFileSync(join(opt.out, 'index.html'), renderIndex({ gallery, themeCss, bots, shareTags: shareTags({ gallery, ...shared }) }));
 	const count = bots.reduce((sum, bot) => sum + bot.diagrams.length, 0);
 	console.log(`built ${count} diagrams for ${bots.length} bots in ${((Date.now() - started) / 1000).toFixed(1)}s`);
 }

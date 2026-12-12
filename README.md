@@ -45,6 +45,7 @@ npm run smoke
 - Every node cites its evidence. A node cites lines in a repository at a pinned commit, or it names a public page. The build stops when a node cites nothing. Archify stops the build when a cited line does not exist at the pinned commit.
 - Archify lays out each page and draws the edges. The script in `viewer/` then redraws every node as an icon.
 - Every page carries the Inter font for its node labels, so a diagram has the same layout on every computer.
+- Each page has its own title and picture for a shared link. Their addresses start with `homepage` in `package.json`.
 - `themes/default.css` sets the colors for dark and light. The build stops when a text color is too faint to read against its background.
 
 To add a bot or a diagram, read [Add a bot](docs/add-a-bot.md).
