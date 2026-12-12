@@ -24,6 +24,7 @@
 	--plate-border: #3a3a3d;
 	--mark-edge: rgba(0, 0, 0, 0);
 	--ink: #040007;
+	--eye: #040007;
 	--ink-muted: #2e2a33;
 
 	--frontend-fill: #84adde;
@@ -74,6 +75,7 @@
 	--plate-border: #d9d9df;
 	--mark-edge: rgba(10, 10, 20, 0.2);
 	--ink: #040007;
+	--eye: #040007;
 	--ink-muted: #2e2a33;
 
 	--frontend-fill: #84adde;

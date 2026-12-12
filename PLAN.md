@@ -16,7 +16,7 @@ This file records what was planned, what was built, and where the build left the
 | Site: index page, browser check | Done | `scripts/index-page.mjs`, `scripts/smoke.mjs` |
 | Site: CI and GitHub Pages | Done, live at <https://ricardocunha.github.io/botcarta/> | `.github/workflows/pages.yml` |
 | Contributor guide | Done | `CONTRIBUTING.md`, `docs/add-a-bot.md` |
-| Grok Bot palette | Three variants drawn, none chosen | |
+| Grok Bot palette | Done | `themes/grokbot.css` |
 | Links between diagrams | Not started | |
 
 ## Decisions and their evidence
@@ -29,12 +29,13 @@ This file records what was planned, what was built, and where the build left the
 - **Nodes are redrawn in the page, after Archify renders.** The owner rejected recolored Archify boxes and asked for boxes drawn as OpenBot icons. Archify's export clones the live diagram, so what the page draws is also what it exports. Measured: the smoke check finds one icon per node in every exported SVG.
 - **Four node designs ship, and Avatars is the default.** The owner compared four prototypes and chose this.
 - **A click on a node shows its explanation and its source.** Archify keeps the explanation behind a second button, where an address is plain text. The gallery promises both on the first click, so `viewer/node-panel.js` puts them in the panel.
+- **Grok Bot has its own colors.** With one palette for both, the two bots looked like one product. Three palettes were drawn: bright, deep, and gray. Bright with white eyes is the closest to the Bots on xAI's own page. White eyes reach 3 to 1 on every fill, and dark text on the same fills reaches 4.5 to 1, so the eyes have a color of their own.
 - **Archify's preset menu is hidden.** The theme covers one preset. The other three would show the stock look that the owner rejected.
 - **Citations use Archify's own fields.** A node cites `sources` against `meta.repository`, or an `https` page in its `explanation`. The first plan's `sources.json` was never needed.
 - **The build fetches only the cited files.** Archify checks each cited line against git at the pinned commit. Measured: 3.3 MB for OpenBot's cited files, against 401 MB for a full clone.
 - **Index previews come from the page's own export, in Chrome.** Archify's command-line export cannot see what the page draws. The build therefore needs Chrome.
 - **A second reader checked every diagram claim against its source.** Their corrections are in the diagram commits.
-- **Describe each product, do not copy it.** OpenBot's code is under PolyForm Noncommercial. The diagrams use this project's own words. The icons are this project's own drawings and take only OpenBot's colors.
+- **Describe each product, do not copy it.** OpenBot's code is under PolyForm Noncommercial. The diagrams use this project's own words. The icons are this project's own drawings and take only colors from each product.
 
 ## Where the build left the first plan
 
@@ -59,5 +60,4 @@ This file records what was planned, what was built, and where the build left the
 
 ## Decisions for the owner
 
-- **Grok Bot's look.** Its pages use the same palette as OpenBot's today. The owner wants Grok Bot to have its own colors, and picks them from variants.
-- **Chrome at build time.** The build starts Chrome to make the index previews, so a computer without Chrome cannot build. Dropping the previews would remove that need.
+- **Chrome at build time.** The build starts Chrome to make the index previews and the pictures for shared links, so a computer without Chrome cannot build. Dropping both would remove that need.

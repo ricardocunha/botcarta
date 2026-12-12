@@ -46,7 +46,7 @@ npm run smoke
 - Archify lays out each page and draws the edges. The script in `viewer/` then redraws every node as an icon.
 - Every page carries the Inter font for its node labels, so a diagram has the same layout on every computer.
 - Each page has its own title and picture for a shared link. Their addresses start with `homepage` in `package.json`.
-- `themes/default.css` sets the colors for dark and light. The build stops when a text color is too faint to read against its background.
+- `themes/default.css` sets the colors for dark and light. A bot can have its own, as Grok Bot has in `themes/grokbot.css`. The build stops when a text color is too faint to read against its background.
 
 To add a bot or a diagram, read [Add a bot](docs/add-a-bot.md).
 
@@ -74,4 +74,4 @@ To open a page in one design, add `?nodes=avatar`, `?nodes=icon`, `?nodes=tile`,
 - Each built page contains Archify's viewer, which keeps its own licenses. The build copies them to `dist/licenses/archify/`.
 - The Inter font in `fonts/` is under the SIL Open Font License. See [fonts/OFL.txt](fonts/OFL.txt).
 
-The diagrams describe each product in this project's own words. The node icons are drawn for this project. They use OpenBot's colors and its two-eyed style, so that the diagrams look at home next to the product. They are not OpenBot's logo or artwork. This repository contains no code, documentation text, or logos from the products it describes.
+The diagrams describe each product in this project's own words. The node icons are drawn for this project. They take a two-eyed style and a range of colors from each product, so that the diagrams look at home next to it. They are not the logo or artwork of OpenBot or xAI. This repository contains no code, documentation text, or logos from the products it describes.

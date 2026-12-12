@@ -21,7 +21,9 @@ Edit `themes/default.css`. It defines one block of color variables for dark and 
 - `--bg`, `--text`, and the other page colors are Archify's own variables.
 - `--plate` and `--plate-border` color the card behind a node's label.
 - Each node type has a fill, such as `--backend-fill`, that colors its icon, and a stroke, such as `--backend-stroke`, that must stay readable on the page.
-- `--ink` and `--ink-muted` color the eyes and any text that sits on a type color.
+- `--ink` and `--ink-muted` color any text that sits on a type color. `--eye` colors the eyes.
+
+To give a bot its own colors, add `themes/<bot>.css` with the same two blocks. It comes after the default theme, so write only what differs. Leave `--bg` alone, because the index shows the bot's pages as previews on its own background. `npm run smoke` fails when a page has another one.
 
 `npm run build` stops when a pair is too faint to read, and it prints the pair and the ratio.
 

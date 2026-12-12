@@ -6,8 +6,8 @@ svg g[data-node-id] > text {
 svg [data-node-mark] > rect { stroke-width: 0.025; }
 svg [data-node-mark] .nd-shape { stroke-width: 0.12; stroke-linejoin: round; }
 svg [data-node-mark] .nd-edge { fill: var(--mark-edge); stroke: var(--mark-edge); stroke-width: 0.17; stroke-linejoin: round; }
-svg [data-node-mark] .nd-ink { fill: var(--ink); stroke: none; }
-svg [data-node-mark] .nd-pen { fill: none; stroke: var(--ink); stroke-linecap: round; stroke-linejoin: round; }
+svg [data-node-mark] .nd-ink { fill: var(--eye); stroke: none; }
+svg [data-node-mark] .nd-pen { fill: none; stroke: var(--eye); stroke-linecap: round; stroke-linejoin: round; }
 
 html[data-nodes="pending"] .diagram-container svg g[data-node-id] { visibility: hidden; }
 

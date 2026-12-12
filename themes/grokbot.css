@@ -1,0 +1,54 @@
+/* Grok Bot's pages: bright shapes with white eyes. The build adds this after
+   default.css, so it holds only what differs. The page background stays the
+   gallery's, because the index shows these pages as previews. */
+[data-preset="classic"][data-theme="dark"] {
+	--ink: #050505;
+	--ink-muted: #050505;
+	--eye: #ffffff;
+
+	--arrow-emphasis: #a78bfa;
+	--arrow-security: #f472b6;
+	--arrow-dashed: #60a5fa;
+
+	--frontend-fill: #3b82f6;
+	--frontend-stroke: #60a5fa;
+	--backend-fill: #8b5cf6;
+	--backend-stroke: #a78bfa;
+	--database-fill: #16a34a;
+	--database-stroke: #4ade80;
+	--cloud-fill: #0d9488;
+	--cloud-stroke: #2dd4bf;
+	--security-fill: #ec4899;
+	--security-stroke: #f472b6;
+	--messagebus-fill: #ea580c;
+	--messagebus-stroke: #fb923c;
+	--external-fill: #8a8a93;
+	--external-stroke: #a1a1aa;
+}
+
+[data-preset="classic"][data-theme="light"] {
+	--mark-edge: rgba(0, 0, 0, 0);
+	--ink: #050505;
+	--ink-muted: #050505;
+	--eye: #ffffff;
+
+	--arrow-emphasis: #7c3aed;
+	--arrow-security: #be185d;
+	--arrow-dashed: #2563eb;
+
+	--frontend-fill: #3b82f6;
+	--frontend-stroke: #2563eb;
+	--reader-accent: #2563eb;
+	--backend-fill: #8b5cf6;
+	--backend-stroke: #7c3aed;
+	--database-fill: #16a34a;
+	--database-stroke: #15803d;
+	--cloud-fill: #0d9488;
+	--cloud-stroke: #0f766e;
+	--security-fill: #ec4899;
+	--security-stroke: #be185d;
+	--messagebus-fill: #ea580c;
+	--messagebus-stroke: #c2410c;
+	--external-fill: #8a8a93;
+	--external-stroke: #52525b;
+}

@@ -1,3 +1,6 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+
 const NODE_TYPES = ['frontend', 'backend', 'database', 'cloud', 'security', 'messagebus', 'external'];
 
 const CHECKS = [
@@ -20,13 +23,21 @@ const CHECKS = [
 		[`${type}-stroke`, 'plate', 4.5],
 		['ink', `${type}-fill`, 4.5],
 		['ink-muted', `${type}-fill`, 4.5],
+		['eye', `${type}-fill`, 3],
 	]),
 ];
+
+// A bot can have its own colors, in a file named after it beside the theme.
+// That file comes last, so it holds only the colors that differ.
+export function readTheme(file, bot) {
+	const own = join(dirname(file), `${bot}.css`);
+	return readFileSync(file, 'utf8') + (existsSync(own) ? `\n${readFileSync(own, 'utf8')}` : '');
+}
 
 export function parseTheme(css) {
 	const themes = {};
 	for (const [, name, body] of css.matchAll(/\[data-preset="classic"\]\[data-theme="(dark|light)"\]\s*\{([^}]*)\}/g)) {
-		themes[name] = Object.fromEntries([...body.matchAll(/--([a-z-]+):\s*([^;]+);/g)].map(([, key, value]) => [key, value.trim()]));
+		themes[name] = { ...themes[name], ...Object.fromEntries([...body.matchAll(/--([a-z-]+):\s*([^;]+);/g)].map(([, key, value]) => [key, value.trim()])) };
 	}
 	return themes;
 }

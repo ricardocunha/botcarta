@@ -11,7 +11,7 @@ const example = JSON.parse(readFileSync(join(ensureArchify(), 'examples/agent-to
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const defaultTheme = readFileSync(join(root, 'themes/default.css'), 'utf8');
 
-function buildGallery({ diagram = (cited) => cited, theme = defaultTheme } = {}) {
+function buildGallery({ diagram = (cited) => cited, theme = defaultTheme, botTheme } = {}) {
 	const dir = mkdtempSync(join(tmpdir(), 'gallery-test-'));
 	mkdirSync(join(dir, 'diagrams/demo'), { recursive: true });
 	writeFileSync(join(dir, 'diagrams/demo/bot.json'), JSON.stringify({ name: 'Demo Bot', url: 'https://example.com', about: 'A bot for tests.' }));
@@ -19,6 +19,7 @@ function buildGallery({ diagram = (cited) => cited, theme = defaultTheme } = {})
 	for (const node of cited.nodes) node.explanation = `What ${node.label} does. Source: https://example.com/${node.id}`;
 	writeFileSync(join(dir, 'diagrams/demo/tool-call.workflow.json'), JSON.stringify(diagram(cited)));
 	writeFileSync(join(dir, 'theme.css'), theme);
+	if (botTheme) writeFileSync(join(dir, 'demo.css'), botTheme);
 	const args = [join(root, 'scripts/build.mjs'), '--diagrams', join(dir, 'diagrams'), '--theme', join(dir, 'theme.css'), '--out', join(dir, 'dist')];
 	const { status, stderr } = spawnSync('node', args, { encoding: 'utf8' });
 	return { status, stderr, dist: join(dir, 'dist') };
@@ -132,4 +133,19 @@ test('rejects a theme whose text is too faint to read', () => {
 	const { status, stderr } = buildGallery({ theme: defaultTheme.replace('--text: #ffffff', '--text: #333333') });
 	assert.equal(status, 1);
 	assert.match(stderr, /dark: --text on --bg is [\d.]+:1, needs 4\.5:1/);
+});
+
+const darkBlock = (rule) => `[data-preset="classic"][data-theme="dark"] { ${rule} }`;
+
+test('draws a bot in its own colors, and the index in the gallery colors', () => {
+	const { status, stderr, dist } = buildGallery({ botTheme: darkBlock('--backend-fill: #aabbcc;') });
+	assert.equal(status, 0, stderr);
+	assert.equal(readFileSync(join(dist, 'demo-tool-call-dark.svg'), 'utf8').match(/:root, svg \{[^}]*--backend-fill: ([^;]+);/)?.[1], '#aabbcc');
+	assert.ok(!readFileSync(join(dist, 'index.html'), 'utf8').includes('#aabbcc'));
+});
+
+test('rejects a bot theme whose eyes are too faint to see', () => {
+	const { status, stderr } = buildGallery({ botTheme: darkBlock('--eye: #ffffff;') });
+	assert.equal(status, 1);
+	assert.match(stderr, /the theme of demo fails the contrast check:\ndark: --eye on --frontend-fill is [\d.]+:1, needs 3:1/);
 });

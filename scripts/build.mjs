@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { ChromeMissingError, launchChrome } from './browser.mjs';
 import { ensureArchify, ensureCitedFiles } from './pinned.mjs';
-import { themeFailures } from './contrast.mjs';
+import { readTheme, themeFailures } from './contrast.mjs';
 import { esc, renderIndex, renderPageFooter } from './index-page.mjs';
 import { CARD, renderShareCard, shareTags } from './share-card.mjs';
 
@@ -187,7 +187,7 @@ async function buildDiagram({ archify, chrome, partsFor, writeCard, tmp, bot, fi
 	const written = readFileSync(page, 'utf8');
 	if (type === 'workflow') renderWidened({ name, diagram, written, render });
 	const { title, subtitle = '' } = diagram.meta;
-	const parts = partsFor({ title, about: subtitle, page: `${stem}.html`, image: `${stem}.png` });
+	const parts = partsFor(bot.themeCss, { title, about: subtitle, page: `${stem}.html`, image: `${stem}.png` });
 	const ruled = withReaderRules(dressPage(name, readFileSync(page, 'utf8'), parts), written);
 	if (!ruled) throw new BuildError(`${name}: the rendered page has no diagram <svg> to set the reading floor on`);
 	writeFileSync(page, ruled);
@@ -196,7 +196,7 @@ async function buildDiagram({ archify, chrome, partsFor, writeCard, tmp, bot, fi
 	if (bytes > MAX_PAGE_BYTES) throw new BuildError(`${name}: the page is ${bytes} bytes, over the ${MAX_PAGE_BYTES} byte cap`);
 
 	const svg = await writePreviews(chrome, page, stem);
-	await writeCard({ title, svg, image: `${stem}.png` });
+	await writeCard(bot.themeCss, { title, svg, image: `${stem}.png` });
 
 	return {
 		stem,
@@ -209,10 +209,14 @@ async function buildDiagram({ archify, chrome, partsFor, writeCard, tmp, bot, fi
 	};
 }
 
+function checkContrast(name, css) {
+	const failures = themeFailures(css);
+	if (failures.length) throw new BuildError(`${name} fails the contrast check:\n${failures.join('\n')}`);
+}
+
 async function build() {
 	const themeCss = readFileSync(opt.theme, 'utf8');
-	const failures = themeFailures(themeCss);
-	if (failures.length) throw new BuildError(`${opt.theme} fails the contrast check:\n${failures.join('\n')}`);
+	checkContrast(opt.theme, themeCss);
 
 	const archify = ensureArchify();
 	const chrome = await launchChrome();
@@ -231,27 +235,28 @@ async function buildGallery({ archify, chrome, themeCss }) {
 
 	const tmp = mkdtempSync(join(tmpdir(), 'gallery-build-'));
 	const viewer = (file) => readFileSync(join(root, 'viewer', file), 'utf8');
-	const pageHead = `<style>${themeCss}</style><style>${viewer('node-designs.css')}${viewer('node-panel.css')}${viewer('footer.css')}</style><script>${viewer('node-designs.js')}${viewer('node-panel.js')}</script>`;
+	const viewerHead = `<style>${viewer('node-designs.css')}${viewer('node-panel.css')}${viewer('footer.css')}</style><script>${viewer('node-designs.js')}${viewer('node-panel.js')}</script>`;
 	const font = readFileSync(join(root, 'fonts/inter-latin.woff2')).toString('base64');
 	const fontLicense = readFileSync(join(root, 'fonts/OFL.txt'), 'utf8');
 	const fontFace = `/* Inter\n${fontLicense}*/\n@font-face { font-family: "Inter Variable"; font-weight: 100 900; src: url(data:font/woff2;base64,${font}) format("woff2"); }`;
-	const partsFor = (shared) => [
+	const partsFor = (css, shared) => [
 		// The page's own export copies this block, so an exported file has the font too.
 		['<style id="archify-fonts">', `<style id="archify-fonts">${fontFace}`],
-		['</head>', `<meta name="description" content="${esc(shared.about)}">${shareTags({ gallery, ...shared })}${pageHead}</head>`],
+		['</head>', `<meta name="description" content="${esc(shared.about)}">${shareTags({ gallery, ...shared })}<style>${css}</style>${viewerHead}</head>`],
 		['<script>\n    var Archify = {};', `${renderPageFooter(gallery)}<script>\n    var Archify = {};`],
 	];
 
-	const writeCard = async ({ title, svg, image }) => {
+	const writeCard = async (css, { title, svg, image }) => {
 		const card = join(tmp, 'card.html');
-		writeFileSync(card, renderShareCard({ gallery, title, svg, fontFace, themeCss }));
+		writeFileSync(card, renderShareCard({ gallery, title, svg, fontFace, themeCss: css }));
 		writeFileSync(join(opt.out, image), await chrome.capture(card, CARD));
 	};
 
 	const started = Date.now();
 	const bots = [];
 	for (const entry of readdirSync(opt.diagrams, { withFileTypes: true }).filter((item) => item.isDirectory())) {
-		const bot = readBot(entry.name);
+		const bot = { ...readBot(entry.name), themeCss: readTheme(opt.theme, entry.name) };
+		checkContrast(`the theme of ${bot.id}`, bot.themeCss);
 		const files = readdirSync(join(opt.diagrams, bot.id)).filter((file) => /^[a-z0-9-]+\.[a-z]+\.json$/.test(file));
 		const diagrams = [];
 		files.sort((a, b) => typeRank(a) - typeRank(b) || a.localeCompare(b));
@@ -261,7 +266,7 @@ async function buildGallery({ archify, chrome, themeCss }) {
 	bots.sort((a, b) => isTraced(b) - isTraced(a) || a.name.localeCompare(b.name));
 
 	const shared = { title: gallery.cardTitle, about: gallery.tagline, page: '', image: 'index.png' };
-	await writeCard({ ...shared, svg: bots[0].diagrams[0].svg });
+	await writeCard(themeCss, { ...shared, svg: bots[0].diagrams[0].svg });
 	rmSync(tmp, { recursive: true, force: true });
 	writeFileSync(join(opt.out, 'index.html'), renderIndex({ gallery, themeCss, bots, shareTags: shareTags({ gallery, ...shared }) }));
 	const count = bots.reduce((sum, bot) => sum + bot.diagrams.length, 0);
