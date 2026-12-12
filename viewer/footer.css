@@ -1,0 +1,17 @@
+html .gallery-footer {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: 0.5rem 2rem;
+	width: 100%;
+	max-width: var(--archify-reader-width, 1440px);
+	margin: 1.5rem auto 0;
+	padding-top: 1rem;
+	border-top: 1px solid var(--panel-border);
+	color: var(--text-muted);
+	font-size: 0.8125rem;
+	line-height: 1.5;
+}
+html .gallery-footer p { margin: 0; }
+html .gallery-footer a { color: var(--text); text-underline-offset: 0.2em; }
+html .gallery-footer a:focus-visible { outline: 2px solid var(--frontend-stroke); outline-offset: 2px; }

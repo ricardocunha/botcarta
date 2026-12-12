@@ -9,6 +9,19 @@ const TYPE_LABELS = {
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
 const esc = (text) => String(text).replace(/[&<>"]/g, (char) => ESCAPES[char]);
 
+const link = ([label, href]) => `<a href="${esc(href)}">${esc(label)}</a>`;
+const authorLine = ({ author, authorLinks }) => [link([author.name, author.url]), ...Object.entries(authorLinks).map(link)];
+
+// The last lines of a diagram page. Readers often arrive on one from a shared
+// link, so each page names its maker and says where to report a mistake.
+export function renderPageFooter(gallery) {
+	return `<footer class="gallery-footer no-print">
+		<p>${link([gallery.title, 'index.html'])} is made by ${authorLine(gallery).join(' · ')}</p>
+		<p>${link(['Report a mistake', `${gallery.source}/issues/new`])} · Rendered with ${link(['Archify', 'https://github.com/tt-a1i/archify'])}</p>
+	</footer>
+	`;
+}
+
 function evidenceLine(diagrams) {
 	const repository = diagrams.find((diagram) => diagram.repository)?.repository;
 	if (!repository) return 'Drawn from the maker\'s public pages. Each node names the page it rests on.';
@@ -40,7 +53,9 @@ function section(bot) {
 		</section>`;
 }
 
-export function renderIndex({ title, tagline, themeCss, bots }) {
+export function renderIndex({ gallery, themeCss, bots }) {
+	const { title, tagline } = gallery;
+	const [name, ...profiles] = authorLine(gallery);
 	return `<!doctype html>
 <html lang="en" data-preset="classic" data-theme="light">
 <head>
@@ -48,6 +63,7 @@ export function renderIndex({ title, tagline, themeCss, bots }) {
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title>${esc(title)}</title>
 	<meta name="description" content="${esc(tagline)}">
+	<meta name="author" content="${esc(gallery.author.name)}">
 	<script>
 		const scheme = matchMedia('(prefers-color-scheme: dark)');
 		const apply = () => { document.documentElement.dataset.theme = scheme.matches ? 'dark' : 'light'; };
@@ -69,6 +85,8 @@ export function renderIndex({ title, tagline, themeCss, bots }) {
 		h1 { margin: 0; font-size: clamp(2rem, 5vw, 3rem); letter-spacing: -0.02em; line-height: 1.1; }
 		h1::after { content: ''; display: block; width: 3rem; height: 3px; margin-top: 1rem; background: var(--cloud-stroke); }
 		.tagline { max-width: 40rem; margin: 1rem 0 0; font-size: 1.125rem; color: var(--text-muted); }
+		.byline { max-width: 40rem; margin: 1rem 0 0; color: var(--text-muted); }
+		.byline a { color: var(--text); text-underline-offset: 0.2em; }
 		section { margin-top: 3.5rem; }
 		h2 { margin: 0; font-size: 1.5rem; }
 		h2 a { text-decoration: none; }
@@ -101,11 +119,13 @@ export function renderIndex({ title, tagline, themeCss, bots }) {
 <body>
 	<main>
 		<h1>${esc(title)}</h1>
-		<p class="tagline">${esc(tagline)}</p>${bots.map(section).join('')}
+		<p class="tagline">${esc(tagline)}</p>
+		<p class="byline">Made by ${name}, ${esc(gallery.authorAbout)}. ${profiles.join(' · ')}</p>${bots.map(section).join('')}
 	</main>
 	<footer>
+		<p>Found a mistake in a diagram? ${link(['Open an issue', `${gallery.source}/issues/new`])}. The ${link(['source', gallery.source])} is open.</p>
 		<p>This is an independent project. It is not affiliated with or endorsed by the makers of the products it describes. Product names belong to their owners.</p>
-		<p>Diagrams are rendered with <a href="https://github.com/tt-a1i/archify">Archify</a>. Its <a href="licenses/archify/LICENSE">license</a> and <a href="licenses/archify/NOTICE">notices</a> apply to the viewer code in each page.</p>
+		<p>Diagrams are rendered with <a href="https://github.com/tt-a1i/archify">Archify</a>. Its <a href="licenses/archify/LICENSE">license</a> and <a href="licenses/archify/NOTICE">notices</a> apply to the viewer code in each page. Node labels are set in <a href="https://rsms.me/inter/">Inter</a>, under the <a href="licenses/inter/OFL.txt">SIL Open Font License</a>.</p>
 	</footer>
 </body>
 </html>

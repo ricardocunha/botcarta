@@ -8,6 +8,7 @@ import { ensureArchify } from '../scripts/pinned.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const example = JSON.parse(readFileSync(join(ensureArchify(), 'examples/agent-tool-call.workflow.json'), 'utf8'));
+const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const defaultTheme = readFileSync(join(root, 'themes/default.css'), 'utf8');
 
 function buildGallery({ diagram = (cited) => cited, theme = defaultTheme } = {}) {
@@ -44,6 +45,17 @@ test('builds a themed page and lists it in the index', () => {
 	const preview = readFileSync(join(dist, 'demo-tool-call-dark.svg'), 'utf8');
 	assert.match(preview, /<\/style><rect [^>]*fill="#141414"\/>/);
 	assert.equal(preview.match(/<g [^>]*data-node-mark=/g)?.length, example.nodes.length);
+});
+
+test('credits the author on every page and sends reports to this repository', () => {
+	const { status, stderr, dist } = buildGallery();
+	assert.equal(status, 0, stderr);
+	for (const file of ['index.html', 'demo-tool-call.html']) {
+		const page = readFileSync(join(dist, file), 'utf8');
+		assert.ok(page.includes(`<a href="${pkg.author.url}">${pkg.author.name}</a>`), file);
+		assert.ok(page.includes(`href="${pkg.repository}/issues/new"`), file);
+		assert.doesNotMatch(page, /tt-a1i\/archify\/issues/, file);
+	}
 });
 
 test('widens a workflow node for its icon, unless its author set a width', () => {

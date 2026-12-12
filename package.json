@@ -4,6 +4,12 @@
   "private": true,
   "description": "Interactive diagrams that explain how AI bots work, each node traced to its source.",
   "license": "Apache-2.0",
+  "author": {
+    "name": "Ricardo Cunha",
+    "url": "https://ricardocunha.dev"
+  },
+  "homepage": "https://ricardocunha.github.io/botcarta/",
+  "repository": "https://github.com/ricardocunha/botcarta",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -19,6 +25,11 @@
   },
   "gallery": {
     "title": "Botcarta",
-    "tagline": "Interactive diagrams of how AI bots work. Click a node to read what it does and where that is written down."
+    "tagline": "Interactive diagrams of how AI bots work. Click a node to read what it does and where that is written down.",
+    "authorAbout": "a principal architect who builds AI products and the platforms that run them",
+    "authorLinks": {
+      "GitHub": "https://github.com/ricardocunha",
+      "LinkedIn": "https://www.linkedin.com/in/ricardopereiradacunha"
+    }
   }
 }

@@ -6,7 +6,7 @@ import { parseArgs } from 'node:util';
 import { ChromeMissingError, launchChrome } from './browser.mjs';
 import { ensureArchify, ensureCitedFiles } from './pinned.mjs';
 import { themeFailures } from './contrast.mjs';
-import { renderIndex } from './index-page.mjs';
+import { renderIndex, renderPageFooter } from './index-page.mjs';
 
 const PRIMARY_NODES = {
 	architecture: 'components',
@@ -31,6 +31,7 @@ const FONT_FACES = /@font-face\s*\{[^}]*\}\s*/g;
 
 const root = resolve(import.meta.dirname, '..');
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+const gallery = { ...pkg.gallery, author: pkg.author, source: pkg.repository };
 const { values: opt } = parseArgs({
 	options: {
 		diagrams: { type: 'string', default: join(root, 'diagrams') },
@@ -166,7 +167,7 @@ async function buildDiagram({ archify, chrome, parts, tmp, bot, file }) {
 	}
 
 	const stem = `${bot.id}-${slug}`;
-	Object.assign(diagram.meta, { visual_preset: PRESET, parentHref: 'index.html', output: `${stem}.html` });
+	Object.assign(diagram.meta, { visual_preset: PRESET, parentHref: 'index.html', output: `${stem}.html`, feedback_links: false });
 	const input = join(tmp, `${bot.id}-${file}`);
 
 	const cli = join(archify, 'bin/archify.mjs');
@@ -221,13 +222,14 @@ async function buildGallery({ archify, chrome, themeCss }) {
 
 	const tmp = mkdtempSync(join(tmpdir(), 'gallery-build-'));
 	const viewer = (file) => readFileSync(join(root, 'viewer', file), 'utf8');
-	const pageHead = `<style>${themeCss}</style><style>${viewer('node-designs.css')}</style><script>${viewer('node-designs.js')}</script>`;
+	const pageHead = `<style>${themeCss}</style><style>${viewer('node-designs.css')}${viewer('footer.css')}</style><script>${viewer('node-designs.js')}</script>`;
 	const font = readFileSync(join(root, 'fonts/inter-latin.woff2')).toString('base64');
 	const fontFace = `@font-face { font-family: "Inter Variable"; font-weight: 100 900; src: url(data:font/woff2;base64,${font}) format("woff2"); }`;
 	const parts = [
 		// The page's own export copies this block, so an exported file has the font too.
 		['<style id="archify-fonts">', `<style id="archify-fonts">${fontFace}`],
 		['</head>', `${pageHead}</head>`],
+		['<script>\n    var Archify = {};', `${renderPageFooter(gallery)}<script>\n    var Archify = {};`],
 	];
 
 	const started = Date.now();
@@ -243,7 +245,7 @@ async function buildGallery({ archify, chrome, themeCss }) {
 	bots.sort((a, b) => isTraced(b) - isTraced(a) || a.name.localeCompare(b.name));
 	rmSync(tmp, { recursive: true, force: true });
 
-	writeFileSync(join(opt.out, 'index.html'), renderIndex({ ...pkg.gallery, themeCss, bots }));
+	writeFileSync(join(opt.out, 'index.html'), renderIndex({ gallery, themeCss, bots }));
 	const count = bots.reduce((sum, bot) => sum + bot.diagrams.length, 0);
 	console.log(`built ${count} diagrams for ${bots.length} bots in ${((Date.now() - started) / 1000).toFixed(1)}s`);
 }
