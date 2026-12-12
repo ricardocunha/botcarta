@@ -227,12 +227,14 @@ async function buildGallery({ archify, chrome, themeCss }) {
 	rmSync(opt.out, { recursive: true, force: true });
 	for (const file of ARCHIFY_LICENSE_FILES) cpSync(join(archify, file), join(opt.out, 'licenses/archify', file));
 	cpSync(join(root, 'fonts/OFL.txt'), join(opt.out, 'licenses/inter/OFL.txt'));
+	cpSync(join(root, 'diagrams/LICENSE'), join(opt.out, 'licenses/diagrams/LICENSE'));
 
 	const tmp = mkdtempSync(join(tmpdir(), 'gallery-build-'));
 	const viewer = (file) => readFileSync(join(root, 'viewer', file), 'utf8');
 	const pageHead = `<style>${themeCss}</style><style>${viewer('node-designs.css')}${viewer('footer.css')}</style><script>${viewer('node-designs.js')}</script>`;
 	const font = readFileSync(join(root, 'fonts/inter-latin.woff2')).toString('base64');
-	const fontFace = `@font-face { font-family: "Inter Variable"; font-weight: 100 900; src: url(data:font/woff2;base64,${font}) format("woff2"); }`;
+	const fontLicense = readFileSync(join(root, 'fonts/OFL.txt'), 'utf8');
+	const fontFace = `/* Inter\n${fontLicense}*/\n@font-face { font-family: "Inter Variable"; font-weight: 100 900; src: url(data:font/woff2;base64,${font}) format("woff2"); }`;
 	const partsFor = (shared) => [
 		// The page's own export copies this block, so an exported file has the font too.
 		['<style id="archify-fonts">', `<style id="archify-fonts">${fontFace}`],

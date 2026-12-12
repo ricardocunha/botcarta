@@ -15,3 +15,8 @@ html .gallery-footer {
 html .gallery-footer p { margin: 0; }
 html .gallery-footer a { color: var(--text); text-underline-offset: 0.2em; }
 html .gallery-footer a:focus-visible { outline: 2px solid var(--frontend-stroke); outline-offset: 2px; }
+/* As with Archify's own footer, an embedded or presented diagram has none. */
+html:is([data-embed="true"], [data-present="true"]) .gallery-footer { display: none; }
+/* Archify's other requests to its own users: a prompt for its code analysis
+   tool, and a request for a star. The footer credits Archify. */
+html #code-analysis-info, html .diagram-guide-credit { display: none; }

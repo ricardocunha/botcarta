@@ -24,7 +24,7 @@ export function renderPageFooter(gallery) {
 
 function evidenceLine(diagrams) {
 	const repository = diagrams.find((diagram) => diagram.repository)?.repository;
-	if (!repository) return 'Drawn from the maker\'s public pages. Each node names the page it rests on.';
+	if (!repository) return 'Drawn from the maker\'s public pages. Each node links to the page it rests on.';
 	const short = repository.revision.slice(0, 7);
 	return `Traced from <a href="${esc(repository.url)}/tree/${esc(repository.revision)}">source at commit <code>${short}</code></a>. Each node links to the lines it rests on.`;
 }
@@ -125,6 +125,7 @@ export function renderIndex({ gallery, themeCss, bots, shareTags }) {
 	<footer>
 		<p>Found a mistake in a diagram? ${link(['Open an issue', `${gallery.source}/issues/new`])}. The ${link(['source', gallery.source])} is open.</p>
 		<p>This is an independent project. It is not affiliated with or endorsed by the makers of the products it describes. Product names belong to their owners.</p>
+		<p>You may reuse the diagrams under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>: credit ${esc(gallery.author.name)} and link to this page.</p>
 		<p>Diagrams are rendered with <a href="https://github.com/tt-a1i/archify">Archify</a>. Its <a href="licenses/archify/LICENSE">license</a> and <a href="licenses/archify/NOTICE">notices</a> apply to the viewer code in each page. Node labels are set in <a href="https://rsms.me/inter/">Inter</a>, under the <a href="licenses/inter/OFL.txt">SIL Open Font License</a>.</p>
 	</footer>
 </body>
