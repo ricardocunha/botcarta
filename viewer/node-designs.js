@@ -2,6 +2,8 @@
 	const SVG_NS = 'http://www.w3.org/2000/svg';
 	const STORAGE_KEY = 'botcarta.node-design';
 	const DEFAULT_DESIGN = 'avatar';
+	// The build puts this font in every page, and node-designs.css names it.
+	const NODE_FONT = '600 12px "Inter Variable"';
 	const KINDS = ['frontend', 'backend', 'database', 'cloud', 'security', 'messagebus', 'external'];
 
 	// body: 'plate' is a neutral card, 'kind' paints the node itself in its kind color.
@@ -458,7 +460,6 @@
 
 	function apply(id) {
 		const design = DESIGNS[id];
-		models ??= [...document.querySelectorAll('.diagram-container svg g[data-node-id]')].map(readNode);
 		const groups = Map.groupBy(models, ({ box, ringInset }) => `${box.w} ${box.h} ${ringInset}`);
 		for (const nodes of groups.values()) {
 			const plans = shared(nodes.map((node) => layout(node.box, node.rows, design, node)));
@@ -472,7 +473,8 @@
 	function render() {
 		const id = html.dataset.nodeDesign;
 		picker.value = id;
-		apply(id);
+		// A reader can pick a design before the first drawing, which then uses it.
+		if (models) apply(id);
 	}
 
 	function choose(id) {
@@ -508,11 +510,21 @@
 		return select;
 	}
 
+	// The layout measures text, so the first one waits for the font. When the
+	// font does not load, the nodes are drawn in the next font of the stack.
+	async function drawFirst() {
+		await document.fonts.load(NODE_FONT).catch(() => {});
+		models = [...document.querySelectorAll('.diagram-container svg g[data-node-id]')].map(readNode);
+		render();
+	}
+
 	html.dataset.nodeDesign = initialDesign();
+	// Keeps Archify's own boxes from showing before the first drawing.
+	html.dataset.nodes = 'pending';
 	document.addEventListener('DOMContentLoaded', () => {
 		picker = mountPicker();
 		const ids = Object.keys(DESIGNS);
 		Archify.preset.cycle = () => choose(ids[(ids.indexOf(html.dataset.nodeDesign) + 1) % ids.length]);
-		render();
+		Archify.nodeDesigns = { drawn: drawFirst().finally(() => delete html.dataset.nodes) };
 	});
 })();

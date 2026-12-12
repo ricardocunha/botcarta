@@ -42,6 +42,13 @@ export async function launchChrome() {
 		throw new Error(`${file} did not finish loading`);
 	}
 
+	// Waits until a diagram page has drawn its nodes and stopped moving.
+	const settle = () => evaluate(`(async () => {
+		await Archify.nodeDesigns.drawn;
+		await document.fonts.ready;
+		await Archify.layoutStability.whenStable();
+	})()`);
+
 	async function download(expression) {
 		let unsubscribe;
 		const finished = new Promise((resolve, reject) => {
@@ -67,5 +74,5 @@ export async function launchChrome() {
 		rmSync(downloads, { recursive: true, force: true });
 	}
 
-	return { evaluate, open, download, close };
+	return { evaluate, open, settle, download, close };
 }

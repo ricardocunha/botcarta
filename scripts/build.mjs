@@ -132,18 +132,28 @@ function withReaderRules(html, written) {
 	return html.slice(0, page.end) + rules.filter(Boolean).join('') + html.slice(page.end);
 }
 
+// Archify's page has no slot for a gallery's own parts, so each part goes in
+// beside a piece of markup that occurs exactly once.
+function dressPage(name, html, parts) {
+	for (const [anchor, dressed] of parts) {
+		if (html.split(anchor).length !== 2) throw new BuildError(`${name}: the rendered page must contain exactly one ${JSON.stringify(anchor)} for the gallery's own parts to go in`);
+		html = html.replace(anchor, () => dressed);
+	}
+	return html;
+}
+
 // The page's own export carries the nodes as the viewer draws them. The
 // embedded fonts are dropped: an index thumbnail does not need them.
 async function writePreviews(chrome, page, stem) {
 	await chrome.open(page);
-	await chrome.evaluate(`(async () => { await document.fonts.ready; await Archify.layoutStability.whenStable(); })()`);
+	await chrome.settle();
 	for (const theme of ['dark', 'light']) {
 		const svg = (await chrome.download(`void Archify.exportMenu.run('svg-${theme}')`)).toString('utf8');
 		writeFileSync(join(opt.out, `${stem}-${theme}.svg`), svg.replace(FONT_FACES, ''));
 	}
 }
 
-async function buildDiagram({ archify, chrome, pageHead, tmp, bot, file }) {
+async function buildDiagram({ archify, chrome, parts, tmp, bot, file }) {
 	const name = `${bot.id}/${file}`;
 	const [slug, type] = file.split('.');
 	const nodesKey = PRIMARY_NODES[type];
@@ -171,11 +181,7 @@ async function buildDiagram({ archify, chrome, pageHead, tmp, bot, file }) {
 	render(diagram);
 	const written = readFileSync(page, 'utf8');
 	if (type === 'workflow') renderWidened({ name, diagram, written, render });
-	const html = readFileSync(page, 'utf8');
-	if (html.split('</head>').length !== 2) {
-		throw new BuildError(`${name}: the rendered page must contain exactly one </head> for the theme and node designs to go in`);
-	}
-	const ruled = withReaderRules(html.replace('</head>', () => `${pageHead}</head>`), written);
+	const ruled = withReaderRules(dressPage(name, readFileSync(page, 'utf8'), parts), written);
 	if (!ruled) throw new BuildError(`${name}: the rendered page has no diagram <svg> to set the reading floor on`);
 	writeFileSync(page, ruled);
 	run('node', [cli, 'check', page]);
@@ -210,12 +216,19 @@ async function build() {
 
 async function buildGallery({ archify, chrome, themeCss }) {
 	rmSync(opt.out, { recursive: true, force: true });
-	mkdirSync(join(opt.out, 'licenses/archify'), { recursive: true });
 	for (const file of ARCHIFY_LICENSE_FILES) cpSync(join(archify, file), join(opt.out, 'licenses/archify', file));
+	cpSync(join(root, 'fonts/OFL.txt'), join(opt.out, 'licenses/inter/OFL.txt'));
 
 	const tmp = mkdtempSync(join(tmpdir(), 'gallery-build-'));
 	const viewer = (file) => readFileSync(join(root, 'viewer', file), 'utf8');
 	const pageHead = `<style>${themeCss}</style><style>${viewer('node-designs.css')}</style><script>${viewer('node-designs.js')}</script>`;
+	const font = readFileSync(join(root, 'fonts/inter-latin.woff2')).toString('base64');
+	const fontFace = `@font-face { font-family: "Inter Variable"; font-weight: 100 900; src: url(data:font/woff2;base64,${font}) format("woff2"); }`;
+	const parts = [
+		// The page's own export copies this block, so an exported file has the font too.
+		['<style id="archify-fonts">', `<style id="archify-fonts">${fontFace}`],
+		['</head>', `${pageHead}</head>`],
+	];
 
 	const started = Date.now();
 	const bots = [];
@@ -224,7 +237,7 @@ async function buildGallery({ archify, chrome, themeCss }) {
 		const files = readdirSync(join(opt.diagrams, bot.id)).filter((file) => /^[a-z0-9-]+\.[a-z]+\.json$/.test(file));
 		const diagrams = [];
 		files.sort((a, b) => typeRank(a) - typeRank(b) || a.localeCompare(b));
-		for (const file of files) diagrams.push(await buildDiagram({ archify, chrome, pageHead, tmp, bot, file }));
+		for (const file of files) diagrams.push(await buildDiagram({ archify, chrome, parts, tmp, bot, file }));
 		bots.push({ ...bot, diagrams });
 	}
 	bots.sort((a, b) => isTraced(b) - isTraced(a) || a.name.localeCompare(b.name));

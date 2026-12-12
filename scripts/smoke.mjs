@@ -23,7 +23,7 @@ const chrome = await launchChrome().catch((error) => {
 	console.error(error.message);
 	process.exit(1);
 });
-const { evaluate } = chrome;
+const { evaluate, settle } = chrome;
 const open = (file, query) => chrome.open(join(opt.out, file), query);
 
 async function exportedPngCorner() {
@@ -37,7 +37,6 @@ async function exportedPngCorner() {
 	})()`);
 }
 
-const settle = () => evaluate(`(async () => { await document.fonts.ready; await Archify.layoutStability.whenStable(); })()`);
 const design = () => evaluate(`document.documentElement.dataset.nodeDesign`);
 
 // Runs in the page. Lists every way a node breaks the drawing contract.
@@ -123,6 +122,7 @@ function exportProblems(source) {
 	const exported = new DOMParser().parseFromString(source, 'image/svg+xml');
 	const declared = new Set(exported.querySelector('style').textContent.match(/--[\w-]+(?=\s*:)/g));
 	const problems = [];
+	if (!/@font-face\s*\{[^}]*"Inter Variable"/.test(source)) problems.push('the file does not carry the node font');
 	for (const node of exported.querySelectorAll('g[data-node-id]')) {
 		const marks = node.querySelectorAll(':scope > [data-node-mark]').length;
 		if (marks !== 1) problems.push(`${node.dataset.nodeId} has ${marks} marks`);
@@ -141,6 +141,7 @@ async function checkDesigns(file) {
 		await open(file, `?nodes=${id}`);
 		await settle();
 		assert.equal(await design(), id, `${file}: ?nodes=${id} does not show that design`);
+		assert.ok(await evaluate(`[...document.fonts].some((font) => font.family.includes('Inter Variable') && font.status === 'loaded')`), `${file}: the node font did not load`);
 		const problems = await evaluate(`(${nodeProblems})(${JSON.stringify(id)}, ${TEXT_FLOOR})`);
 		assert.deepEqual(problems, [], `${file} with ${id} nodes:\n${problems.join('\n')}`);
 		const source = (await chrome.download(`void Archify.exportMenu.run('svg-dark')`)).toString('utf8');

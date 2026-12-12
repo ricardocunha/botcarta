@@ -1,13 +1,15 @@
 /* Rules that start with svg travel into the page's own SVG and PNG exports.
    Rules that start with html stay on the live page. */
 svg g[data-node-id] > text {
-	font-family: -apple-system, BlinkMacSystemFont, "Inter Variable", "Segoe UI", sans-serif;
+	font-family: "Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 svg [data-node-mark] > rect { stroke-width: 0.025; }
 svg [data-node-mark] .nd-shape { stroke-width: 0.12; stroke-linejoin: round; }
 svg [data-node-mark] .nd-edge { fill: var(--mark-edge); stroke: var(--mark-edge); stroke-width: 0.17; stroke-linejoin: round; }
 svg [data-node-mark] .nd-ink { fill: var(--ink); stroke: none; }
 svg [data-node-mark] .nd-pen { fill: none; stroke: var(--ink); stroke-linecap: round; stroke-linejoin: round; }
+
+html[data-nodes="pending"] .diagram-container svg g[data-node-id] { visibility: hidden; }
 
 @media (prefers-reduced-motion: no-preference) {
 	html:not([data-motion="still"]) .diagram-container svg [data-node-mark] [data-blink] {
