@@ -14,9 +14,9 @@ This file records what was planned, what was built, and where the build left the
 | OpenBot diagrams: five, traced at commit `690d1fe` | Done | `diagrams/openbot/` |
 | Grok Bot diagrams: three, from xAI's public pages | Done | `diagrams/grokbot/` |
 | Site: index page, browser check | Done | `scripts/index-page.mjs`, `scripts/smoke.mjs` |
-| Site: CI and GitHub Pages | Written, never run | `.github/workflows/pages.yml` |
+| Site: CI and GitHub Pages | Done, live at <https://ricardocunha.github.io/botcarta/> | `.github/workflows/pages.yml` |
 | Contributor guide | Done | `CONTRIBUTING.md`, `docs/add-a-bot.md` |
-| Grok Bot palette | Not started | |
+| Grok Bot palette | Three variants drawn, none chosen | |
 | Links between diagrams | Not started | |
 
 ## Decisions and their evidence
@@ -24,7 +24,7 @@ This file records what was planned, what was built, and where the build left the
 - **The project is named Botcarta.** The folder's first name, Botify, belongs to an existing SEO company. The owner confirmed Botcarta on 2026-12-10.
 - **It is published under its author's own GitHub account.** The owner chose this over an organization on 2026-12-12, because the gallery also introduces its author. The index and every diagram page name them. A diagram page is often the first page that a reader opens from a shared link.
 - **Archify's footer is replaced.** It asked readers to star Archify and sent their reports to Archify's author. Archify has an option that removes it. The new footer still links to Archify, and sends reports to this repository.
-- **Every page carries the Inter font.** The layout measures text, so the reader's own font changed it. The font adds 65 KB to each page. Inter is a little wider than the macOS system font: the smallest avatar on the Grok Bot channels page is 37 px, where it was 42 px.
+- **Every page carries the Inter font.** The layout measures text, so the reader's own font changed it. Measured with the font: a build on macOS and the deployed build from Ubuntu place all 90 node icons at the same spot, with the same line breaks. The font adds 65 KB to each page. Inter is a little wider than the macOS system font: the smallest avatar on the Grok Bot channels page is 37 px, where it was 42 px.
 - **Archify is the renderer, pinned to one commit, not forked.** It gives layout, edges, citations, click-to-read, and export. The build fetches it by commit with a shallow, sparse clone, which takes about 40 MB.
 - **Nodes are redrawn in the page, after Archify renders.** The owner rejected recolored Archify boxes and asked for boxes drawn as OpenBot icons. Archify's export clones the live diagram, so what the page draws is also what it exports. Measured: the smoke check finds one icon per node in every exported SVG.
 - **Four node designs ship, and Avatars is the default.** The owner compared four prototypes and chose this.
@@ -38,7 +38,7 @@ This file records what was planned, what was built, and where the build left the
 
 ## Where the build left the first plan
 
-- The first plan had six pull requests. The repository has no remote, so the work landed as commits on one branch, `gallery`.
+- The first plan had six pull requests. The repository had no remote yet, so the work landed as commits on one branch, `gallery`.
 - Archify is fetched at build time. The first plan used a git submodule.
 - Output is flat, as in `dist/openbot-runtime.html`. Archify's link back to the index needs a file in the same folder.
 - The OpenBot set has five diagrams, not four: runtime, channel chat, messaging connection, routine run, and workflow run. The message queue lifecycle became the routine run lifecycle, which the source documents more fully.
@@ -46,8 +46,6 @@ This file records what was planned, what was built, and where the build left the
 
 ## Not proven
 
-- The Pages workflow has never run. Nothing here has been deployed.
-- The browser check has run on macOS only.
 - The embedded font has Latin letters only. A label in another script falls back to the reader's font.
 - The preview images on the index do not carry the font, which would add 65 KB to each. Their labels show in the reader's font, at a size that is too small to read.
 - Node text can be as small as 7 px. Archify's own reading minimum is 7.5 px, and Archify itself draws 7 px sublabels in sequence diagrams.
