@@ -24,7 +24,7 @@ The file is an [Archify](https://github.com/tt-a1i/archify) diagram. After the f
 
 Keep each diagram to one question, such as "what happens after a person posts in a channel?". Aim for 8 to 16 nodes.
 
-Do not set `meta.visual_preset`, `meta.parentHref`, or `meta.output`. The build sets them.
+Do not set `meta.visual_preset`, `meta.parentHref`, `meta.output`, or `meta.feedback_links`. The build sets them.
 
 The page draws each node as an icon. A node's `type` picks the icon's color and its avatar shape. In a workflow or lifecycle diagram, a state such as success, failure, or waiting also sets the icon's eyes. So choose each `type` for what the node is, not for its color.
 

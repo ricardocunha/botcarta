@@ -2,10 +2,14 @@
 
 Interactive diagrams that explain how AI bots work. Click a node to read what it does and to open the source that proves it.
 
+**[Open the gallery](https://ricardocunha.github.io/botcarta/)**
+
 The gallery starts with two bots:
 
 - [OpenBot](https://openbot.run), traced from its source code at one pinned commit.
 - [Grok Bot](https://x.ai/news/introducing-grok-bot), drawn from xAI's public pages.
+
+Botcarta is made by [Ricardo Cunha](https://ricardocunha.dev), a principal architect who builds AI products and the platforms that run them. More of that work is on [GitHub](https://github.com/ricardocunha) and [LinkedIn](https://www.linkedin.com/in/ricardopereiradacunha).
 
 Botcarta is an independent project. It is not affiliated with or endorsed by the makers of the products it describes.
 
@@ -40,6 +44,7 @@ npm run smoke
 - Each diagram is one JSON file in `diagrams/<bot>/`, in Archify's diagram format. The file name ends with the diagram type, as in `runtime.architecture.json`.
 - Every node cites its evidence. A node cites lines in a repository at a pinned commit, or it names a public page. The build stops when a node cites nothing. Archify stops the build when a cited line does not exist at the pinned commit.
 - Archify lays out each page and draws the edges. The script in `viewer/` then redraws every node as an icon.
+- Every page carries the Inter font for its node labels, so a diagram has the same layout on every computer.
 - `themes/default.css` sets the colors for dark and light. The build stops when a text color is too faint to read against its background.
 
 To add a bot or a diagram, read [Add a bot](docs/add-a-bot.md).
@@ -59,8 +64,6 @@ The eyes show a node's state. A success looks happy, a failure has crossed eyes,
 
 The icon sits beside the label in a wide node. In a narrow or tall node, such as a participant in a sequence diagram, it sits above the label.
 
-Node labels use the reader's system font, so a line can break in a different place on another computer.
-
 To open a page in one design, add `?nodes=avatar`, `?nodes=icon`, `?nodes=tile`, or `?nodes=card` to its address.
 
 ## Licenses
@@ -68,5 +71,6 @@ To open a page in one design, add `?nodes=avatar`, `?nodes=icon`, `?nodes=tile`,
 - The scripts are under Apache-2.0. See [LICENSE](LICENSE).
 - The diagrams in `diagrams/` are under CC BY 4.0. See [diagrams/LICENSE](diagrams/LICENSE).
 - Each built page contains Archify's viewer, which keeps its own licenses. The build copies them to `dist/licenses/archify/`.
+- The Inter font in `fonts/` is under the SIL Open Font License. See [fonts/OFL.txt](fonts/OFL.txt).
 
 The diagrams describe each product in this project's own words. The node icons are drawn for this project. They use OpenBot's colors and its two-eyed style, so that the diagrams look at home next to the product. They are not OpenBot's logo or artwork. This repository contains no code, documentation text, or logos from the products it describes.
