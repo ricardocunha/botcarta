@@ -13,7 +13,7 @@
       "type": "external",
       "label": "You",
       "sublabel": "hand off work",
-      "explanation": "The person who owns the Bots and gives them work. xAI says a Bot can be messaged like a coworker from a phone or a desktop, and the thread carries over between the two. Source: https://x.ai/news/introducing-grok-bot",
+      "explanation": "The person who owns the Bots and gives them work. xAI says a Bot can be messaged like a coworker from a phone or a desktop, and the thread carries over between the two. Source: https://grok.com/news/introducing-grok-bot",
       "pos": [
         40,
         150
@@ -28,7 +28,7 @@
       "type": "frontend",
       "label": "Grok Bot app",
       "sublabel": "desktop and phone",
-      "explanation": "A desktop app for macOS, Windows, and Linux, plus a companion app for iOS and Android. Your Bots and their conversations stay in sync across every device you sign in on. Source: https://docs.x.ai/grok-bot/faq",
+      "explanation": "A desktop app for macOS, Windows, and Linux, plus a companion app for iOS and Android. Your Bots and their conversations stay in sync across every device you sign in on. Source: https://docs.grok.com/grok-bot/faq",
       "pos": [
         240,
         40
@@ -43,7 +43,7 @@
       "type": "external",
       "label": "Slack",
       "sublabel": "Team Bot or your DM",
-      "explanation": "Once a shared Team Bot is connected to a Slack workspace, teammates can message it or mention it in channels, and it acts for whoever mentioned it. A personal Bot can also be reached from your own Slack direct message. Sources: https://docs.x.ai/grok-bot/create-a-team-bot and https://docs.x.ai/grok-bot/chat-and-collaboration",
+      "explanation": "Once a shared Team Bot is connected to a Slack workspace, teammates can message it or mention it in channels, and it acts for whoever mentioned it. A personal Bot can also be reached from your own Slack direct message. Sources: https://docs.grok.com/grok-bot/create-a-team-bot and https://docs.grok.com/grok-bot/chat-and-collaboration",
       "pos": [
         240,
         112
@@ -58,7 +58,7 @@
       "type": "external",
       "label": "Microsoft Teams",
       "sublabel": "Team Bot",
-      "explanation": "A Team Bot can be added to Microsoft Teams, where people mention it in channels, message it directly, or add it to group chats. xAI says it behaves as it does in Slack and asks before risky actions. Source: https://docs.x.ai/grok-bot/microsoft-teams",
+      "explanation": "A Team Bot can be added to Microsoft Teams, where people mention it in channels, message it directly, or add it to group chats. xAI says it behaves as it does in Slack and asks before risky actions. Source: https://docs.grok.com/grok-bot/microsoft-teams",
       "pos": [
         240,
         184
@@ -73,7 +73,7 @@
       "type": "external",
       "label": "X Chat",
       "sublabel": "rolling out",
-      "explanation": "The same Bots can be reached from X Chat in the X app and on x.com. xAI notes that this support is arriving gradually and needs a plan that includes Grok Bot. Source: https://docs.x.ai/grok-bot/chat-and-collaboration",
+      "explanation": "The same Bots can be reached from X Chat in the X app and on x.com. xAI notes that this support is arriving gradually and needs a plan that includes Grok Bot. Source: https://docs.grok.com/grok-bot/chat-and-collaboration",
       "pos": [
         240,
         256
@@ -88,7 +88,7 @@
       "type": "external",
       "label": "@bot on X",
       "sublabel": "tag a post",
-      "explanation": "Tagging @bot in a post or reply on X passes that post to your main Bot as a task. The @bot account only posts a short confirmation, and the work itself stays in the Bot's conversation in the app. Source: https://docs.x.ai/grok-bot/tag-on-x",
+      "explanation": "Tagging @bot in a post or reply on X passes that post to your main Bot as a task. The @bot account only posts a short confirmation, and the work itself stays in the Bot's conversation in the app. Source: https://docs.grok.com/grok-bot/tag-on-x",
       "pos": [
         240,
         328
@@ -103,7 +103,7 @@
       "type": "external",
       "label": "Meetings",
       "sublabel": "Bot joins the call",
-      "explanation": "A Bot can be sent into a Google Meet, Zoom, or Microsoft Teams call, where it listens, takes notes, and can answer in the meeting chat. When the call ends it sends a summary and action items. Source: https://docs.x.ai/grok-bot/meetings",
+      "explanation": "A Bot can be sent into a Google Meet, Zoom, or Microsoft Teams call, where it listens, takes notes, and can answer in the meeting chat. When the call ends it sends a summary and action items. Source: https://docs.grok.com/grok-bot/meetings",
       "pos": [
         240,
         472
@@ -118,7 +118,7 @@
       "type": "messagebus",
       "label": "Bot email address",
       "sublabel": "@mail.grokbot.com",
-      "explanation": "You can claim one address for your Bots, and they can then receive, read, search, and send mail from it. Mail arriving at that address can also start a routine. Source: https://docs.x.ai/grok-bot/computer-and-apps",
+      "explanation": "You can claim one address for your Bots, and they can then receive, read, search, and send mail from it. Mail arriving at that address can also start a routine. Source: https://docs.grok.com/grok-bot/computer-and-apps",
       "pos": [
         240,
         400
@@ -135,7 +135,7 @@
       "sublabel": "persistent agent",
       "tag": "own memory",
       "emphasis": true,
-      "explanation": "xAI describes a Bot as a lasting agent with a name, its own memory, a runtime, and tools, so you come back to the same Bot each day. Source: https://x.ai/news/designing-grok-bot",
+      "explanation": "xAI describes a Bot as a lasting agent with a name, its own memory, a runtime, and tools, so you come back to the same Bot each day. Source: https://grok.com/news/designing-grok-bot",
       "pos": [
         520,
         230
@@ -150,7 +150,7 @@
       "type": "backend",
       "label": "Your other Bots",
       "sublabel": "async handoff",
-      "explanation": "One Bot can send another Bot a message that does not wait for an answer. The receiving Bot wakes up, handles the request, and may reply later, and you can see the handoff in the chat. Source: https://docs.x.ai/grok-bot/chat-and-collaboration",
+      "explanation": "One Bot can send another Bot a message that does not wait for an answer. The receiving Bot wakes up, handles the request, and may reply later, and you can see the handoff in the chat. Source: https://docs.grok.com/grok-bot/chat-and-collaboration",
       "pos": [
         520,
         80
@@ -165,7 +165,7 @@
       "type": "security",
       "label": "Auto Review",
       "sublabel": "approval card if needed",
-      "explanation": "Before a Bot acts, Auto Review looks at the action, and most actions go ahead on their own. When one needs you, the Bot puts an approval card in your chat and waits. Source: https://docs.x.ai/grok-bot/approvals-security-and-privacy",
+      "explanation": "Before a Bot acts, Auto Review looks at the action, and most actions go ahead on their own. When one needs you, the Bot puts an approval card in your chat and waits. Source: https://docs.grok.com/grok-bot/approvals-security-and-privacy",
       "pos": [
         770,
         262
@@ -180,7 +180,7 @@
       "type": "security",
       "label": "Vault and Secure Form",
       "sublabel": "logins the Bot never sees",
-      "explanation": "For a password, a Bot tries Vault first, then 1Password, then asks you through a Secure Form. Whichever source it uses, the login is typed into the page without the Bot seeing it. Source: https://docs.x.ai/grok-bot/how-grok-bot-works",
+      "explanation": "For a password, a Bot tries Vault first, then 1Password, then asks you through a Secure Form. Whichever source it uses, the login is typed into the page without the Bot seeing it. Source: https://docs.grok.com/grok-bot/how-grok-bot-works",
       "pos": [
         1010,
         100
@@ -196,7 +196,7 @@
       "label": "Cloud computer",
       "sublabel": "browser, files, terminal",
       "tag": "shared by your Bots",
-      "explanation": "All of your Bots use one persistent computer in the cloud that has a browser, a file system, and a terminal. xAI's docs say each Bot gets its own screen on it, so several can work at the same time. Source: https://docs.x.ai/grok-bot/how-grok-bot-works",
+      "explanation": "All of your Bots use one persistent computer in the cloud that has a browser, a file system, and a terminal. xAI's docs say each Bot gets its own screen on it, so several can work at the same time. Source: https://docs.grok.com/grok-bot/how-grok-bot-works",
       "pos": [
         1010,
         262
@@ -211,7 +211,7 @@
       "type": "external",
       "label": "Websites",
       "sublabel": "no clean API needed",
-      "explanation": "Through its computer a Bot can sign in to apps and websites and work in them as a person would. That includes platforms that offer no clean API or MCP server. Source: https://x.ai/news/introducing-grok-bot",
+      "explanation": "Through its computer a Bot can sign in to apps and websites and work in them as a person would. That includes platforms that offer no clean API or MCP server. Source: https://grok.com/news/introducing-grok-bot",
       "pos": [
         1010,
         440
@@ -226,7 +226,7 @@
       "type": "cloud",
       "label": "Connected apps and MCP",
       "sublabel": "Gmail, Drive, any MCP",
-      "explanation": "Apps such as Gmail, Google Drive, Slack, and Notion can be connected so a Bot works in them directly. For anything else, Grok Bot accepts custom tools through any MCP server or API. Source: https://docs.x.ai/grok-bot/overview",
+      "explanation": "Apps such as Gmail, Google Drive, Slack, and Notion can be connected so a Bot works in them directly. For anything else, Grok Bot accepts custom tools through any MCP server or API. Source: https://docs.grok.com/grok-bot/overview",
       "pos": [
         770,
         440
@@ -241,7 +241,7 @@
       "type": "cloud",
       "label": "Grok Build cloud agents",
       "sublabel": "coding work",
-      "explanation": "A Bot can pass coding work to Grok Build cloud agents. It then attaches what they produce to its own reply. Source: https://docs.x.ai/grok-bot/how-grok-bot-works",
+      "explanation": "A Bot can pass coding work to Grok Build cloud agents. It then attaches what they produce to its own reply. Source: https://docs.grok.com/grok-bot/how-grok-bot-works",
       "pos": [
         510,
         440

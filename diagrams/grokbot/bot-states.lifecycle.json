@@ -20,14 +20,14 @@
       "label": "Idle",
       "sublabel": "at rest",
       "step": "01",
-      "explanation": "Before any work arrives the Bot is idle, and xAI shows this with a calm avatar. Work can come from your message, a routine's schedule, an event, or another Bot. Source: https://x.ai/news/designing-grok-bot"
+      "explanation": "Before any work arrives the Bot is idle, and xAI shows this with a calm avatar. Work can come from your message, a routine's schedule, an event, or another Bot. Source: https://grok.com/news/designing-grok-bot"
     },
     {
       "id": "thinking",
       "type": "active",
       "label": "Thinking",
       "step": "02",
-      "explanation": "xAI names Thinking as one of the states a Bot's avatar can show. It does not describe what happens during it. Source: https://x.ai/news/designing-grok-bot"
+      "explanation": "xAI names Thinking as one of the states a Bot's avatar can show. It does not describe what happens during it. Source: https://grok.com/news/designing-grok-bot"
     },
     {
       "id": "working",
@@ -35,21 +35,21 @@
       "label": "Working",
       "sublabel": "hover to see the action",
       "step": "03",
-      "explanation": "While it works, the avatar's motion shows that the Bot is active, and hovering over it shows the current action. Source: https://x.ai/news/designing-grok-bot"
+      "explanation": "While it works, the avatar's motion shows that the Bot is active, and hovering over it shows the current action. Source: https://grok.com/news/designing-grok-bot"
     },
     {
       "id": "waiting",
       "type": "waiting",
       "label": "Waiting",
       "sublabel": "approval card open",
-      "explanation": "When an action needs your OK, the Bot shows an approval card with the action and its inputs and waits for you. A card raised from your own chat message has no timer. Source: https://docs.x.ai/grok-bot/approvals-security-and-privacy"
+      "explanation": "When an action needs your OK, the Bot shows an approval card with the action and its inputs and waits for you. A card raised from your own chat message has no timer. Source: https://docs.grok.com/grok-bot/approvals-security-and-privacy"
     },
     {
       "id": "blocked",
       "type": "waiting",
       "label": "Blocked",
       "sublabel": "needs your help",
-      "explanation": "xAI lists Blocked as a state. It also says that the avatar changes when the Bot needs help, and we read the two together. You can then open its computer full screen, take control, and hand it back. Source: https://x.ai/news/designing-grok-bot"
+      "explanation": "xAI lists Blocked as a state. It also says that the avatar changes when the Bot needs help, and we read the two together. You can then open its computer full screen, take control, and hand it back. Source: https://grok.com/news/designing-grok-bot"
     },
     {
       "id": "done",
@@ -57,21 +57,21 @@
       "label": "Done",
       "sublabel": "replies and notifies you",
       "step": "04",
-      "explanation": "When the work is finished the Bot replies with everything it did. If you have closed your laptop, it keeps going and sends a notification when it is done. Source: https://docs.x.ai/grok-bot/how-grok-bot-works"
+      "explanation": "When the work is finished the Bot replies with everything it did. If you have closed your laptop, it keeps going and sends a notification when it is done. Source: https://docs.grok.com/grok-bot/how-grok-bot-works"
     },
     {
       "id": "expired",
       "type": "neutral",
       "label": "Expired",
       "sublabel": "action not taken",
-      "explanation": "An unanswered card from background work closes after 30 minutes, and a new message from you also closes any open card. The closed card says the action was not taken, and you ask the Bot to try again to finish. Source: https://docs.x.ai/grok-bot/approvals-security-and-privacy"
+      "explanation": "An unanswered card from background work closes after 30 minutes, and a new message from you also closes any open card. The closed card says the action was not taken, and you ask the Bot to try again to finish. Source: https://docs.grok.com/grok-bot/approvals-security-and-privacy"
     },
     {
       "id": "stopped",
       "type": "neutral",
       "label": "Stopped",
       "sublabel": "you sent Stop now",
-      "explanation": "xAI says to send a direct Stop now message when work should end at once. Actions the Bot already finished are not undone. Source: https://docs.x.ai/grok-bot/chat-and-collaboration"
+      "explanation": "xAI says to send a direct Stop now message when work should end at once. Actions the Bot already finished are not undone. Source: https://docs.grok.com/grok-bot/chat-and-collaboration"
     }
   ],
   "transitions": [

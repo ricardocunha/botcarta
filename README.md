@@ -7,7 +7,7 @@ Interactive diagrams that explain how AI bots work. Click a node to read what it
 The gallery starts with two bots:
 
 - [OpenBot](https://openbot.run), traced from its source code at one pinned commit.
-- [Grok Bot](https://x.ai/news/introducing-grok-bot), drawn from xAI's public pages.
+- [Grok Bot](https://grok.com/news/introducing-grok-bot), drawn from xAI's public pages.
 
 Botcarta is made by [Ricardo Cunha](https://ricardocunha.dev), a principal architect who builds AI products and the platforms that run them. More of that work is on [GitHub](https://github.com/ricardocunha) and [LinkedIn](https://www.linkedin.com/in/ricardopereiradacunha).
 
