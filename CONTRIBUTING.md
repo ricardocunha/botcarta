@@ -52,6 +52,8 @@ An upgrade can break these parts, because they depend on Archify's page and not 
 - The build and the smoke check drive Chrome through `bin/visual-check.mjs`, and they use the page's `Archify.exportMenu` and `Archify.layoutStability`.
 - `viewer/node-designs.js` reads the markup of a node: the `g[data-node-id]` group, its body `rect`, its `semantic-sigil`, and its `text` elements. It also replaces `Archify.preset.cycle`, so that the `S` key steps through the node designs.
 - `viewer/node-designs.css` hides Archify's preset menu.
+- `viewer/node-panel.js` adds the explanation to the panel of a clicked node. It watches `#focus-id`, reads `Archify.explanations`, and calls `Archify.focus.reposition`.
+- `viewer/footer.css` hides Archify's code analysis button and its request for a star.
 - The build sets `meta.feedback_links` to `false`, which drops Archify's own footer. It puts the gallery's footer before the page's first script, and the font into `<style id="archify-fonts">`, which the page's export copies.
 - The build reads the width that Archify gave each workflow node from the rendered page: the first `rect` after the node's `data-node-id`.
 - The build adds `data-reader-min-text` to the diagram's `<svg>` tag where Archify set none. For a workflow it also copies `data-reader-fit` from the page of the diagram as written to the page with wider nodes. Archify's page reads both to decide how large it draws the diagram.

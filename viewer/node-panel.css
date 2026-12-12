@@ -1,0 +1,7 @@
+html .node-about { display: grid; gap: 0.35rem; margin: 0.5rem 0 0.15rem; }
+html .node-about[hidden], html #btn-focus-explain { display: none; }
+html .node-about p { margin: 0; color: var(--text); font-size: 0.75rem; line-height: 1.5; overflow-wrap: anywhere; }
+html .node-about a { color: var(--frontend-stroke); text-underline-offset: 0.15em; }
+html .node-about a:focus-visible { outline: 2px solid var(--frontend-stroke); outline-offset: 2px; }
+/* The explanation makes the panel taller, and a short diagram would cut it off. */
+html .focus-chip { max-height: min(100% - 2rem, 100vh - 2rem); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }

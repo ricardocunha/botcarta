@@ -28,12 +28,13 @@ This file records what was planned, what was built, and where the build left the
 - **Archify is the renderer, pinned to one commit, not forked.** It gives layout, edges, citations, click-to-read, and export. The build fetches it by commit with a shallow, sparse clone, which takes about 40 MB.
 - **Nodes are redrawn in the page, after Archify renders.** The owner rejected recolored Archify boxes and asked for boxes drawn as OpenBot icons. Archify's export clones the live diagram, so what the page draws is also what it exports. Measured: the smoke check finds one icon per node in every exported SVG.
 - **Four node designs ship, and Avatars is the default.** The owner compared four prototypes and chose this.
+- **A click on a node shows its explanation and its source.** Archify keeps the explanation behind a second button, where an address is plain text. The gallery promises both on the first click, so `viewer/node-panel.js` puts them in the panel.
 - **Archify's preset menu is hidden.** The theme covers one preset. The other three would show the stock look that the owner rejected.
 - **Citations use Archify's own fields.** A node cites `sources` against `meta.repository`, or an `https` page in its `explanation`. The first plan's `sources.json` was never needed.
 - **The build fetches only the cited files.** Archify checks each cited line against git at the pinned commit. Measured: 3.3 MB for OpenBot's cited files, against 401 MB for a full clone.
 - **Index previews come from the page's own export, in Chrome.** Archify's command-line export cannot see what the page draws. The build therefore needs Chrome.
 - **A second reader checked every diagram claim against its source.** Their corrections are in the diagram commits.
-- **Describe each product, do not copy it.** OpenBot's code is under PolyForm Noncommercial. The diagrams use this project's own words. The icons are this project's own drawings and take only OpenBot's colors. The owner decided to keep them as close to OpenBot's mark as they are.
+- **Describe each product, do not copy it.** OpenBot's code is under PolyForm Noncommercial. The diagrams use this project's own words. The icons are this project's own drawings and take only OpenBot's colors.
 
 ## Where the build left the first plan
 

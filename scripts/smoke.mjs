@@ -185,6 +185,27 @@ async function checkPicker(file) {
 	await evaluate(`localStorage.clear()`);
 }
 
+// A click on any node shows what it does and a link to where that is written.
+async function checkPanel(file) {
+	const problems = await evaluate(`(async () => {
+		const problems = [];
+		const chip = document.querySelector('#focus-chip');
+		const seen = (el) => el.checkVisibility() && el.getBoundingClientRect().height > 0;
+		for (const { dataset: { nodeId } } of document.querySelectorAll('.diagram-container svg g[data-node-id]')) {
+			Archify.focus.set(nodeId, { toggle: false });
+			await new Promise((done) => setTimeout(done));
+			const about = chip.querySelector('.node-about');
+			const words = Archify.explanations.node(nodeId).split(' ').slice(0, 4).join(' ');
+			if (!seen(about) || !about.textContent.startsWith(words)) problems.push(nodeId + ': the panel does not show its explanation');
+			const links = [...chip.querySelectorAll('.node-about a, #focus-evidence-links a')].filter(seen);
+			if (!links.some((link) => link.href.startsWith('https://'))) problems.push(nodeId + ': the panel links to no source');
+			if (chip.getBoundingClientRect().bottom > chip.parentElement.getBoundingClientRect().bottom) problems.push(nodeId + ': the panel runs past the diagram');
+		}
+		return problems;
+	})()`);
+	assert.deepEqual(problems, [], `${file}:\n${problems.join('\n')}`);
+}
+
 // A shared link shows the page's card, at the size its tags promise.
 async function checkCard(file) {
 	const tag = (name) => evaluate(`document.querySelector('meta[property="og:${name}"]')?.content`);
@@ -211,6 +232,7 @@ async function checkDiagram(file) {
 		return node.dataset.nodeLabel;
 	})()`);
 	assert.equal(await evaluate(`document.querySelector('#focus-label').textContent.trim()`), label, `${file}: clicking a node did not focus it`);
+	await checkPanel(file);
 }
 
 async function checkIndex(diagrams) {
